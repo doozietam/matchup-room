@@ -8,7 +8,7 @@
 
 **Problem:** Matchup statistics can look convincing even when they are based on very few deliveries. The app should distinguish meaningful historical signals from weak evidence and test whether its findings persist in later seasons.
 
-**Working dates (December 2026):** Feature freeze 22 Dec; finish by 25 Dec; submit by 27 Dec. The submission deadline is 27 Dec 2026, as stated in my contest invite. I will re-check it against the official submission form, and confirm the lifecycle stages, Evidence Pack requirements and rules on outside assistance before submitting.
+**Competition compliance:** Follow the official GeeksforGeeks × OpenAI Build with Codex submission requirements, lifecycle stages, Evidence Pack guidelines and rules regarding outside assistance.
 
 ## Questions the app must answer
 1. How has each batter performed by phase and bowling type, compared with the league in the same seasons?
