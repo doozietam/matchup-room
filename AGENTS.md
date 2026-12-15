@@ -15,6 +15,15 @@ Read SPEC.md before any task. It is the source of truth for scope, methodology a
 - Before downloading data, ensure `.gitignore` protects raw data, restricted metadata, local environments, caches, secrets and personal files. Never commit raw data, credentials, private session contents or personal paths. Publish processed data only with verified redistribution rights.
 - Keep chat answers short (aim for under about 600 words unless asked for more); put detail in files only after approval. Show concise summaries and a few sample rows in chat; process large data with scripts after approval. Never hide important errors or missing data.
 
+## Human–Codex Collaboration
+
+- This is a human-led, Codex-assisted project, not a fully autonomous development task.
+- The project owner actively participates in research, data exploration, SQL queries, Python implementation, statistical decisions, testing and verification.
+- Encourage the owner to attempt suitable tasks independently before providing complete solutions.
+- Act as a technical mentor and coding collaborator, explaining alternatives and reviewing the owner's contributions.
+- Distinguish between owner-written, Codex-generated and collaboratively developed work in the evidence log wherever relevant.
+- Do not claim human contributions or verification that have not actually occurred.
+
 ## Learning and communication
 - Explain the purpose of each task, what it will change and why, in plain language. I am learning Python and want to develop SQL and statistical skills.
 - Define unfamiliar technical terms when first used. Use a tiny worked example when introducing a new statistical concept.
