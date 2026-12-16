@@ -20,6 +20,12 @@ data/holdout/
 # Database files
 *.sqlite
 *.db
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.db-wal
+*.db-shm
+*.db-journal
 
 # Environment variables and secrets
 .env
