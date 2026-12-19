@@ -12,6 +12,10 @@ import sqlite3
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / "sql" / "schema.sql"
 
 
+class NoPlayMatch(ValueError):
+    """A source file explicitly reports no result and contains no deliveries."""
+
+
 def player_id(registry, name):
     """Resolve the name used in this match to Cricsheet's stable ID."""
     identifier = registry.get(name)
@@ -53,8 +57,8 @@ def insert_delivery(connection, registry, match_id, innings_number, over_number,
     )
 
 
-def ingest_match(source: Path, database: Path) -> int:
-    """Import one match atomically; return its delivery count."""
+def ingest_match(source: Path, database: Path, *, skip_identical: bool = False) -> int | None:
+    """Import one match atomically; return its delivery count or None for an identical rerun."""
     if not source.stem.isascii() or not source.stem.isdecimal():
         raise ValueError("Expected a numeric Cricsheet match filename")
     if source.resolve() == database.resolve():
@@ -71,6 +75,14 @@ def ingest_match(source: Path, database: Path) -> int:
             or not 2018 <= int(season.split("/")[0]) <= 2024):
         raise ValueError("Only 2018–2024 development matches are allowed")
 
+    innings_rows = match.get("innings")
+    if str(info["outcome"].get("result", "")).lower() == "no result" and not any(
+        over["deliveries"] for innings in (innings_rows or []) for over in innings.get("overs", [])
+    ):
+        raise NoPlayMatch("Source reports no result and records no deliveries")
+    if not innings_rows:
+        raise ValueError("Expected at least one innings")
+
     team_one, team_two = info["teams"]
     registry = info["registry"]["people"]
     player_rows = [
@@ -78,10 +90,8 @@ def ingest_match(source: Path, database: Path) -> int:
         for names in info["players"].values()
         for name in names
     ]
-    if not match["innings"]:
-        raise ValueError("Expected at least one innings")
-
     match_id = source.stem
+    source_checksum = sha256(raw).hexdigest()
     delivery_count = 0
     with closing(sqlite3.connect(database)) as connection:
         connection.execute("PRAGMA foreign_keys = ON")
@@ -89,7 +99,14 @@ def ingest_match(source: Path, database: Path) -> int:
         # The transaction commits all match rows together or rolls them all back.
         with connection:
             connection.execute("BEGIN IMMEDIATE")
-            if connection.execute("SELECT 1 FROM matches WHERE match_id = ?", (match_id,)).fetchone():
+            previous = connection.execute(
+                "SELECT source_sha256 FROM matches WHERE match_id = ?", (match_id,)
+            ).fetchone()
+            if previous is not None:
+                if previous[0] != source_checksum:
+                    raise ValueError(f"Match {match_id} has a different checksum; not overwritten")
+                if skip_identical:
+                    return None
                 raise ValueError(f"Match {match_id} is already in the database")
             connection.execute(
                 """INSERT INTO matches (
@@ -97,14 +114,14 @@ def ingest_match(source: Path, database: Path) -> int:
                     outcome_json, source_sha256
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 (match_id, season, dates[0].isoformat(), team_one, team_two, info["overs"],
-                 json.dumps(info["outcome"]), sha256(raw).hexdigest()),
+                 json.dumps(info["outcome"]), source_checksum),
             )
             connection.executemany(
                 """INSERT INTO players (player_id, display_name) VALUES (?, ?)
                    ON CONFLICT (player_id) DO NOTHING""",
                 player_rows,
             )
-            for innings_number, innings in enumerate(match["innings"], start=1):
+            for innings_number, innings in enumerate(innings_rows, start=1):
                 if innings["team"] not in (team_one, team_two):
                     raise ValueError(f"Innings {innings_number}: unrecognized batting team")
                 connection.execute(

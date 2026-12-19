@@ -1,9 +1,11 @@
 from contextlib import closing
 import json
 import sqlite3
+from zipfile import ZipFile
 
 import pytest
 
+from src.ingest_development import build_development, selected_match_ids
 from src.ingest_match import ingest_match
 
 
@@ -102,3 +104,58 @@ def test_refuses_out_of_scope_season_before_creating_database(tmp_path, match):
     with pytest.raises(ValueError, match="development matches"):
         ingest_match(source, database)
     assert not database.exists()
+
+
+def test_batch_accounts_for_files_and_reruns(tmp_path, match):
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    database = tmp_path / "development.sqlite"
+    no_play = {**match, "info": {**match["info"], "outcome": {"result": "no result"}}, "innings": []}
+    with ZipFile(raw_dir / "2024_male_json.zip", "w") as archive:
+        archive.writestr("README.txt", "\n".join([
+            "2024-03-22 - club - IPL - male - 1 - One vs Two",
+            "2024-03-23 - club - IPL - male - 2 - One vs Two",
+            "2024-03-24 - club - IPL - male - 3 - One vs Two",
+            "2024-03-25 - club - Other - male - 4 - One vs Two",
+        ]))
+        archive.writestr("1.json", json.dumps(match))
+        archive.writestr("2.json", json.dumps(no_play))
+        archive.writestr("3.json", "{malformed")
+        archive.writestr("4.json", "not to be opened")
+
+    for expected in ("imported", "unchanged"):
+        report, = build_development([2024], raw_dir, database)
+        assert [(row["match_id"], row["status"]) for row in report["files"]] == [
+            ("1", expected), ("2", "excluded_no_play"), ("3", "failed"),
+        ]
+        assert not (raw_dir / "2024" / "4.json").exists()
+        with closing(sqlite3.connect(database)) as connection:
+            assert connection.execute("SELECT COUNT(*) FROM matches").fetchone() == (1,)
+            assert connection.execute("SELECT COUNT(*) FROM deliveries").fetchone() == (2,)
+
+
+def test_changed_match_cannot_replace_existing_rows(tmp_path, match):
+    source = tmp_path / "123.json"
+    database = tmp_path / "test.sqlite"
+    source.write_text(json.dumps(match), encoding="utf-8")
+    ingest_match(source, database)
+    match["innings"][0]["overs"][0]["deliveries"][1]["runs"] = {
+        "batter": 6, "extras": 0, "total": 6,
+    }
+    source.write_text(json.dumps(match), encoding="utf-8")
+    with pytest.raises(ValueError, match="different checksum"):
+        ingest_match(source, database, skip_identical=True)
+    with closing(sqlite3.connect(database)) as connection:
+        assert connection.execute("SELECT SUM(total_runs) FROM deliveries").fetchone() == (5,)
+
+
+@pytest.mark.parametrize("rows", [
+    ["2025-03-22 - club - IPL - male - 1 - One vs Two"],
+    ["2024-03-22 - club - IPL - male - 1 - One vs Two"] * 2,
+])
+def test_archive_index_rejects_wrong_year_and_duplicate_ids(tmp_path, rows):
+    with ZipFile(tmp_path / "matches.zip", "w") as archive:
+        archive.writestr("README.txt", "\n".join(rows))
+    with ZipFile(tmp_path / "matches.zip") as archive:
+        with pytest.raises(ValueError):
+            selected_match_ids(archive, 2024)

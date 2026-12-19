@@ -20,3 +20,23 @@
 | Session proof | Pending owner-supplied screenshot or approved session record. |
 | Commit | Pending; no commit or push performed. |
 | Status | Implementation, Codex verification and owner verification complete; commit and session proof pending. |
+
+## E007 — Development-only IPL ingestion
+
+| Field | Record |
+| --- | --- |
+| Evidence ID and date | E007 · 2026-12-19 |
+| Lifecycle stage | Plan, Build, Test and Document |
+| Task and capability | Codex used repository inspection, Git, PowerShell, Python, SQLite, pytest and published scorecards to plan, implement, verify and document the IPL 2018–2024 development build. |
+| Timestamps | Observed IST: plan review 23:13:13, build preflight 23:18:14, final automated database verification 23:29:32 on 2026-12-19. These are tool timestamps, not exact chat boundaries. |
+| Model, reasoning effort and token usage | Unavailable here; owner confirmation pending. |
+| Selection reason | Owner approved a 2018 pilot followed by the remaining development years, reusing the tested importer. Model and effort selection reason not confirmed. |
+| Original prompt | This chat: “For E007, propose a minimal plan…” and “I have reviewed and approved the E007 plan.” |
+| Result and files affected | Added [ingest_development.py](../src/ingest_development.py) and [DATA_PROFILE.md](DATA_PROFILE.md); extended [ingest_match.py](../src/ingest_match.py), [test_ingest_match.py](../tests/test_ingest_match.py) and this log. Existing schema unchanged. Seven ZIPs, selected JSON, per-file reports and the generated development database are local and Git-ignored. No 2025–2026 records accessed. |
+| Commands and automated tests | `.\.venv\Scripts\python.exe -B -m src.ingest_development --through 2018`: 60 imported. `.\.venv\Scripts\python.exe -B -m src.ingest_development`: 399 added; full rerun reported all 459 unchanged and no failures. `.\.venv\Scripts\python.exe -B -m pytest -q tests`: **8 passed in 0.69s**. |
+| Validation | `git check-ignore -v` verified the planned paths before download; the final `git check-ignore` check matched all 470 actual data paths tested, and `git ls-files -- data` listed none. Python and SQL reconciled all 933 innings against source JSON and found no duplicate delivery IDs or broken links. Codex cross-checked six innings across six development seasons against published scorecards. `Get-FileHash` confirmed the original E006 database checksum was unchanged. |
+| My verification | Owner reviewed and approved the plan. In the 2026-12-20 follow-up, the owner reported writing an initial SQL aggregation and correcting its syntax with help from ChatGPT outside Codex. The owner ran the corrected query for match 1370353 (2023 final), grouped and ordered by innings number: GT had **122 delivery records, 210 batter runs, 4 extras and 214 total runs**; CSK had **94 delivery records, 166 batter runs, 5 extras and 171 total runs**. Both totals matched the published scorecard. The owner checked `target_json`, confirmed CSK's revised target of **171 runs in 15 overs**, and explained the distinction between an officially shortened innings and an ordinary early finish. The owner independently reran the automated tests: **8 passed in 0.38s**. |
+| Problems and corrections | The initial sandboxed 2018 download returned “Unable to connect to the remote server”; retried successfully with approved escalation. Used the existing E006 Python environment with escalation for the known launcher restriction. No schema changes or data repairs were needed. Three 2024 no-play fixtures had no indexed file; reported separately from failures. |
+| Session proof | Pending owner-supplied screenshot or approved session record. |
+| Commit | Pending; no commit or push performed. |
+| Status | Implementation, Codex verification and owner verification of the E007 exercise complete; commit and session proof pending. |
