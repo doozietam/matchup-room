@@ -95,3 +95,29 @@ def test_missing_player_season_rejected(database, bundle):
     bundle["preseason"].pop()
     with pytest.raises(ValueError, match="exactly match"):
         load_mapping(database, bundle)
+
+
+def test_public_seed_expands_unknowns_without_backfill(database, bundle):
+    dated = dict(bundle["retrospective"][0],
+                 source_url="https://en.wikipedia.org/w/index.php?oldid=1")
+    public = {"seed_version": "e008-public-v1", "retrospective": [dated],
+              "preseason": [dict(dated, season=2019)]}
+    load_mapping(database, public)
+    assert coverage(database) == [("2018", 2, 2, 2, 2, 0), ("2019", 2, 2, 1, 1, 1)]
+    assert database.execute("""
+        SELECT style, note FROM bowling_styles_preseason WHERE player_id=? AND season=2018
+    """, (A,)).fetchone() == ("unknown", "No applicable evidence included in public seed v1")
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"player_id": "12345678"}, "outside"),
+    ({"source_url": "https://example.org/restricted"}, "Wikipedia revision"),
+    ({"source_date": "2019-03-23"}, "before the cutoff"),
+])
+def test_public_seed_rejects_invalid_rows(database, bundle, change, message):
+    dated = dict(bundle["retrospective"][0], season=2019,
+                 source_url="https://en.wikipedia.org/w/index.php?oldid=1")
+    dated.update(change)
+    public = {"seed_version": "e008-public-v1", "retrospective": [], "preseason": [dated]}
+    with pytest.raises(ValueError, match=message):
+        load_mapping(database, public)

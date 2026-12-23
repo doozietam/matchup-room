@@ -12,6 +12,7 @@ SQL = Path(__file__).resolve().parents[1] / "sql" / "bowling_styles.sql"
 START, END = "2018-01-01", "2025-01-01"
 RETRO = "bowling_styles_retrospective"
 EARLY = "bowling_styles_preseason"
+PUBLIC_SEED_V1 = "e008-public-v1"
 BASE = """
 FROM deliveries d JOIN matches m USING (match_id)
 JOIN innings i USING (match_id, innings_number)
@@ -77,7 +78,24 @@ def load_mapping(db, mapping):
     cohort = set(db.execute("""
         SELECT DISTINCT d.bowler_id, CAST(substr(m.match_date,1,4) AS INTEGER)
     """ + BASE, (START, END)))
-    if set(retro) != {pid for pid, _ in cohort} or set(early) != cohort:
+    players = {pid for pid, _ in cohort}
+    seed_version = mapping.get("seed_version")
+    if seed_version == PUBLIC_SEED_V1:
+        if retro.keys() - players or early.keys() - cohort:
+            raise ValueError("Public seed contains keys outside the development database")
+        for row in (*retro.values(), *early.values()):
+            if row.get("style") not in {"pace", "spin"} or not re.fullmatch(
+                r"https://en\.wikipedia\.org/w/index\.php\?oldid=[0-9]+",
+                row.get("source_url") or "",
+            ):
+                raise ValueError("Public seed v1 requires a dated Wikipedia revision and a broad label")
+        for pid in players - retro.keys():
+            retro[pid] = public_unknown(pid)
+        for pid, year in cohort - early.keys():
+            early[pid, year] = public_unknown(pid)
+    elif seed_version is not None:
+        raise ValueError(f"Unsupported bowling-style seed version: {seed_version}")
+    elif set(retro) != players or set(early) != cohort:
         raise ValueError("Mapping IDs and seasons must exactly match development bowling records")
 
     retro_rows = [(pid, *checked_values(row)) for pid, row in retro.items()]
@@ -91,6 +109,14 @@ def load_mapping(db, mapping):
         db.execute(f"DELETE FROM {RETRO}")
         db.executemany(f"INSERT INTO {RETRO} VALUES (?, ?, ?, ?, ?, ?, ?)", retro_rows)
         db.executemany(f"INSERT INTO {EARLY} VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", early_rows)
+
+
+def public_unknown(player_id):
+    return {
+        "player_id": player_id,
+        "style": "unknown",
+        "note": "No applicable evidence included in public seed v1",
+    }
 
 
 def coverage(db):
