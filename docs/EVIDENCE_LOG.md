@@ -40,3 +40,19 @@
 | Session proof | Pending owner-supplied screenshot or approved session record. |
 | Commit | Pending; no commit or push performed. |
 | Status | Implementation, Codex verification and owner verification of the E007 exercise complete; commit and session proof pending. |
+
+## E008 — Bowling-style research, owner validation and development mapping
+
+| Field | Record |
+| --- | --- |
+| Date and lifecycle | 20 and 23 December 2026 · Understand, Review, Build, Test and Document |
+| Prompt and selection reason | This chat's E008 source-audit, independent-workbook, validation and final implementation approvals. Owner chose pace/spin with dated sources and approved 20 additional labels while retaining Warner as Unknown. Model selection reason not confirmed. |
+| Owner's independent contribution | Researched all 21 previously unclassified bowlers in a separately saved workbook, corrected their own findings, and recorded unavailable publication dates as N/A. Owner reviewed and accepted Codex's validation and authorized implementation. |
+| Codex work and capabilities | Used public source research and historical MediaWiki revisions in approved earlier audits; created the empty research template from the audit; validated the owner's completed workbook against stable identities and dated sources. In the implementation turn, used local PowerShell, Node, Python, SQLite and pytest; no new source queries. |
+| Result and files | Added [loader](../src/map_bowling_styles.py), [schema](../sql/bowling_styles.sql), [tests](../tests/test_map_bowling_styles.py), [methodology and SQL exercise](BOWLING_STYLE_MAPPING.md), and this entry. Normalized mapping, preparation helper, research evidence and development database remain ignored. No raw source profile text copied into the derived bundle. Public redistribution not cleared. |
+| Commands and verification | `node data/restricted/e008/prepare_mapping.cjs`: 282 retrospective and 805 player-season rows prepared. `python -B -m src.map_bowling_styles`: two identical runs; 109,416/109,418 eligible retrospective and 107,330/109,418 pre-season. Read-only SQLite independently checked the keys, dates, Warner's Unknown and 110,460 distinct delivery rows after both joins. `python -B -m pytest -q tests`: 18 passed in 0.93s. Git ignore verified. |
+| My verification | Owner independently queried Cricsheet ID `dcce6f09` for 2020: style `unknown`, source date `2020-09-17`, cutoff `2020-09-19`, reason “both pace and spin in the same field.” Joining deliveries with the pre-season mapping returned `('unknown', 2)`. Owner independently ran pytest: **18 passed in 0.58 seconds**. Owner confirmed Git status showed the five expected changed or untracked files. |
+| Problems and corrections | Sandboxed venv launcher could not access its existing base executable; the approved invocation succeeded. Validation retained conflicts separately and did not treat undated sources as historical. The owner's workbook was unchanged, verified by matching its checksum. No hold-out records used. |
+| Observed implementation timestamps | 23 December 2026, approximately 20:52–20:57 IST (tool observations, not exact session boundaries). |
+| Session details | Model, reasoning effort, token usage, selection reason and session proof unconfirmed; pending. |
+| Commit and status | No commit or push. Development implementation, Codex verification and owner verification complete. Public data-release decision pending. |
