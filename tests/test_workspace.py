@@ -1,0 +1,234 @@
+"""Exercise the Streamlit routes with small, deterministic evidence fixtures."""
+
+import json
+from pathlib import Path
+import sys
+from types import ModuleType
+
+import pytest
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+from app import data
+from app.match_plan import render_match_plan
+from src.backtest import TEST_SEASONS, report_identity, summarize_fold
+
+
+ENTRYPOINT = Path(__file__).resolve().parents[1] / "app" / "workspace.py"
+
+
+@pytest.mark.parametrize("cached_renderer", [False, True], ids=["normal", "older-renderer"])
+def test_workspace_startup_does_not_require_new_symbol_from_cached_renderer(monkeypatch, tmp_path, cached_renderer):
+    monkeypatch.setenv("MATCHUP_ROOM_DATABASE", str(tmp_path / "missing.sqlite"))
+    if cached_renderer:
+        # An older Streamlit process can still hold this renderer module in memory.
+        old_module = ModuleType("app.match_plan")
+        old_module.render_match_plan = render_match_plan
+        monkeypatch.setitem(sys.modules, "app.match_plan", old_module)
+
+    ui = AppTest.from_file(str(ENTRYPOINT), default_timeout=30).run()
+    assert not ui.exception
+    assert "Development database missing" in ui.warning[0].value
+
+
+def sample_matchup(label="Medium", phase="middle", style="pace"):
+    balls, matches, seasons = (90, 15, 3) if label == "High" else (40, 12, 2)
+    interval = (-40, -4) if label == "High" else (-40, 4)
+    return dict(phase=phase, style=style, runs=42, balls=balls, matches=matches, seasons=seasons,
+                strike_rate=105, benchmark_strike_rate=130, balls_without_benchmark=0,
+                batter_dot_pct=35, boundary_pct=10, dismissals=2, personal_strike_rate=None,
+                personal_balls=0, personal_seasons=0, trust=dict(
+                    label=label, reasons=["Example finding.", "Example trust reason."],
+                    weakness_flag=label in {"High", "Medium", "Low"},
+                    raw_gap=-25, shrunk_gap=-10, interval=interval, interval_reason=None,
+                    balls=balls, matches=matches, qualifying_seasons=seasons, negative_qualifying_seasons=seasons))
+
+
+@pytest.fixture
+def workspace(monkeypatch, tmp_path):
+    database = tmp_path / "dev.sqlite"
+    database.touch()
+    report = tmp_path / "report.json"
+    monkeypatch.setenv("MATCHUP_ROOM_DATABASE", str(database))
+    monkeypatch.setenv("MATCHUP_ROOM_BACKTEST", str(report))
+    monkeypatch.setattr(data, "load_setup", lambda _: (
+        "2024-05-26", {"a": "First Batter", "b": "Second Batter"},
+        {"First Team": {"season": 2024, "batters": ["a"]},
+         "Second Team": {"season": 2023, "batters": ["b"]}},
+    ))
+    monkeypatch.setattr(data, "batter_matchups", lambda _, batter, first, last: (
+        [sample_matchup(), sample_matchup("Low", "death", "spin")] if batter == "a" else []
+    ))
+    monkeypatch.setattr(data, "load_coverage", lambda _: [dict(
+        season=2024, mode="retrospective", eligible_deliveries=4, unknown_deliveries=1,
+    )])
+    return AppTest.from_file(str(ENTRYPOINT), default_timeout=30).run(), database, report
+
+
+def test_routes_keep_editable_selection_and_show_matchup_evidence(workspace):
+    ui, _, _ = workspace
+    assert not ui.exception
+    assert sum("Cricket opposition intelligence" in item.proto.body for item in ui.get("html")) == 2
+    assert any("historical shortlist" in caption.value for caption in ui.caption)
+    assert ui.multiselect(key="batters").options == ["First Batter", "Second Batter"]
+    ui.selectbox(key="opposition").select("Second Team").run()
+    assert ui.multiselect(key="batters").value == ["b"]
+    ui.multiselect(key="batters").set_value(["a"]).run()
+    ui.slider(key="seasons").set_value((2021, 2024)).run()
+    ui.radio[0].set_value("Batter Analysis").run()
+    assert ui.multiselect(key="batters").value == ["a"]
+    assert ui.slider(key="seasons").value == (2021, 2024)
+    full_grid = matchup_grid_html(ui)
+    for phase in ("Powerplay", "Middle", "Death"):
+        for style in ("Pace", "Spin"):
+            assert f"{phase} <small>{style}</small>" in full_grid
+    assert '<strong class="mr-cell-gap">-10.00</strong><span class="mr-cell-sample">40 balls faced</span>' in full_grid
+    assert "#FFEECF" in full_grid and "#EEF0F2" in full_grid
+    assert ">N/A</strong>" in full_grid and ">Unavailable</span>" in full_grid
+    next(widget for widget in ui.selectbox if widget.label == "Grid phase").select("Death").run()
+    filtered_grid = matchup_grid_html(ui)
+    assert "Death <small>Pace</small>" in filtered_grid and "Death <small>Spin</small>" in filtered_grid
+    assert "Powerplay <small>" not in filtered_grid and "Middle <small>" not in filtered_grid
+    assert any("no classified delivery" in info.value for info in ui.info)
+    matchup = next(widget for widget in ui.selectbox if widget.label == "Matchup to inspect")
+    matchup.select(("middle", "pace")).run()
+    assert not ui.exception
+    assert {metric.label: metric.value for metric in ui.metric} == {
+        "Strike rate": "105.00", "League benchmark": "130.00", "Shrunk gap": "-10.00",
+    }
+    chart = next(item.proto.body for item in ui.get("html") if "mr-chart" in item.proto.body
+                 and "Strike rate versus league benchmark" in item.proto.body)
+    assert "Runs per 100 balls" in chart and "105.00" in chart and "130.00" in chart
+    ui.radio[0].set_value("Match Plan").run()
+    assert any("Cautionary" in block.value for block in ui.subheader)
+    panel = next(item.proto.body for item in ui.get("html") if "Why this qualifies" in item.proto.body)
+    assert "Benchmarked balls</dt><dd>40" in panel and "Distinct matches</dt><dd>12" in panel
+    assert "Not entirely below zero: -40.00 to +4.00" in panel
+    assert not any("Death / Spin" in block.value for block in ui.markdown)
+    assert ui.get("download_button")[0].label == "Download one-page HTML"
+    ui.radio[0].set_value("Method & Data").run()
+    assert ui.dataframe[0].value.iloc[0]["Classified share"] == "75.00%"
+    ui.radio[0].set_value("Match Setup").run()
+    assert ui.selectbox(key="opposition").value == "Second Team"
+    ui.multiselect(key="batters").set_value([]).run()
+    ui.radio[0].set_value("Match Plan").run()
+    assert "Select at least one" in ui.info[0].value
+    assert not ui.get("download_button")
+
+
+def matchup_grid_html(ui):
+    return next(item.proto.body for item in ui.get("html") if 'class="mr-grid"' in item.proto.body)
+
+
+def test_other_batters_show_separate_counts_for_mixed_evidence(workspace, monkeypatch):
+    ui, _, _ = workspace
+    monkeypatch.setattr(data, "batter_matchups", lambda *_: [
+        sample_matchup("No clear signal"), sample_matchup("Low", "death", "spin"),
+    ])
+    ui.radio[0].set_value("Match Plan").run()
+    assert not ui.exception
+    row = ui.table[0].value.iloc[0].to_dict()
+    assert row == {"Batter": "First Batter", "Evidence": "No clear signal",
+                   "No clear signal": 1, "Insufficient evidence": 5}
+
+
+def test_edits_update_grid_and_exact_download_without_stale_cache(workspace, monkeypatch):
+    ui, _, _ = workspace
+    calls, downloads = [], []
+    download = st.download_button
+
+    def matchup(_, batter, first, last):
+        calls.append((batter, first, last))
+        row = sample_matchup()
+        row["balls"] = row["trust"]["balls"] = 40 + first - 2018 + (10 if batter == "b" else 0)
+        return [row]
+
+    def capture_download(label, html, **options):
+        downloads.append(html)
+        return download(label, html, **options)
+
+    monkeypatch.setattr(data, "batter_matchups", matchup)
+    monkeypatch.setattr(st, "download_button", capture_download)
+    ui.radio[0].set_value("Batter Analysis").run()
+    assert "40 balls faced" in matchup_grid_html(ui)
+    ui.radio[0].set_value("Match Plan").run()
+    assert "First Batter" in downloads[-1] and "2018–2024" in downloads[-1]
+    assert "Benchmarked balls:</dt><dd>40" in downloads[-1] and "Distinct matches:</dt><dd>12" in downloads[-1]
+
+    ui.multiselect(key="batters").set_value(["b"]).run()
+    assert "Second Batter" in downloads[-1] and "First Batter" not in downloads[-1]
+    assert "Benchmarked balls:</dt><dd>50" in downloads[-1]
+    ui.slider(key="seasons").set_value((2022, 2024)).run()
+    assert "2022–2024" in downloads[-1] and "Benchmarked balls:</dt><dd>54" in downloads[-1]
+    ui.radio[0].set_value("Batter Analysis").run()
+    assert "54 balls faced" in matchup_grid_html(ui)
+    ui.radio[0].set_value("Match Plan").run()
+    assert "Benchmarked balls:</dt><dd>54" in downloads[-1]
+    assert not ui.exception
+    assert calls == [("a", 2018, 2024), ("b", 2018, 2024), ("b", 2022, 2024)]
+
+
+def test_report_missing_stale_and_valid(workspace):
+    ui, database, report = workspace
+    ui.radio[0].set_value("Backtest Results").run()
+    assert "generate the local summary" in ui.warning[0].value
+    assert "src.backtest --output" in ui.code[0].value
+    report.write_text("{}", encoding="utf-8")
+    ui.run()
+    assert "stale" in ui.warning[0].value
+    rows = [row for season in (None, *TEST_SEASONS) for row in summarize_fold([], season)]
+    identity = report_identity(database)
+    report.write_text(json.dumps({"provenance": identity, "summary": rows[:-1]}), encoding="utf-8")
+    ui.run()
+    assert "incomplete" in ui.warning[0].value
+    report.write_text(json.dumps({"provenance": identity, "summary": rows}), encoding="utf-8")
+    ui.run()
+    assert not ui.exception
+    assert any("High did not outperform Medium" in item.value for item in ui.markdown)
+    assert list(ui.dataframe[0].value["Persistence"]) == ["N/A"] * 7
+    assert not any("Development persistence comparison" in item.proto.body for item in ui.get("html"))
+    assert "Low (diagnostic)" in list(ui.dataframe[0].value["Trust"])
+    rows[0].update(persistent=2, tested=3, persistence_rate=2 / 3)
+    report.write_text(json.dumps({"provenance": identity, "summary": rows}), encoding="utf-8")
+    ui.run()
+    chart = next(item.proto.body for item in ui.get("html") if "Development persistence comparison" in item.proto.body)
+    assert "0%" in chart and "100%" in chart and "2 persistent of 3 tested" in chart
+    assert ui.dataframe[0].value.iloc[0]["Persistence"] == "66.67%"
+    database.write_bytes(b"changed snapshot")
+    ui.run()
+    assert "stale" in ui.warning[0].value
+
+
+def test_missing_database(workspace):
+    ui, database, _ = workspace
+    database.unlink()
+    ui.run()
+    assert "Development database missing" in ui.warning[0].value
+    assert "src.ingest_development" in ui.code[0].value
+
+
+def test_download_html_escapes_names_and_omits_low_trust_candidates():
+    selections = [("a", "O'Name <test>"), ("b", "Diagnostic Only"), ("c", "No Data"),
+                  ("d", "Mixed Without Candidate"), ("e", "Medium Candidate")]
+    html = render_match_plan("Team <script>", selections, {
+        "a": [sample_matchup("High"), sample_matchup("Medium", "powerplay"),
+              sample_matchup("No clear signal", "powerplay", "spin")],
+        "b": [sample_matchup("Low", "death", "spin")],
+        "d": [sample_matchup("No clear signal"), sample_matchup("Low", "death", "spin")],
+        "e": [sample_matchup("Medium", "middle", "spin"), sample_matchup("Unavailable", "death", "spin")],
+    }, cutoff="2024-05-26", seasons=(2018, 2024))
+    assert html.startswith("<!doctype html>")
+    assert "<script>" not in html and "&lt;script&gt;" in html and "&lt;test&gt;" in html
+    assert "Middle / Pace" in html and "Additional review candidates omitted: 1" in html
+    assert "Example trust reason." in html
+    assert "Death / Spin" not in html and "Powerplay / Pace" not in html
+    assert "O&#x27;Name &lt;test&gt;<span class='trust high'>High trust" in html
+    assert "Diagnostic Only<span class='trust limited'>Insufficient evidence" in html
+    assert "No Data<span class='trust limited'>Insufficient evidence" in html
+    assert "Mixed Without Candidate<span class='trust neutral'>No clear signal" in html
+    assert "No clear signal:</dt><dd>1</dd></div><div><dt>Insufficient evidence:</dt><dd>5" in html
+    assert "Other review candidates omitted:</dt><dd>1" in html
+    assert "Cricket opposition intelligence" in html and "90% raw-gap interval" in html
+    assert "Medium Candidate<span class='trust medium'>Medium trust" in html and "Middle / Spin" in html
+    assert "<b>1</b> High priority" in html and "<b>1</b> Medium priority" in html and "<b>3</b> without priority" in html
+    assert "@page {size:A4" in html and "High did not outperform Medium" in html

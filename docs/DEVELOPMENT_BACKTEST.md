@@ -10,6 +10,8 @@ Build the [development database](../README.md#build-the-public-development-datab
 
 Add `--include-audit` for one record per historical candidate and test season. Output is JSON; the default includes only the summary. The engine uses the read-only E009 connection and pinned public bowling-style seed v1. It does not write to the database, use the private bundle, or load hold-out seasons.
 
+For the Streamlit view, run `.\.venv\Scripts\python.exe -B -m src.backtest --output`. This writes the summary to the ignored `data/reports/development_backtest.json` and records fingerprints of the input database, public seed and analytics code. A rebuilt database or changed method can make the report stale; rerun the same command and reload the app. The app does not silently fall back to old results or regenerate the report on startup.
+
 ## Method
 
 - Test 2021, 2022, 2023 and 2024 in order, training on 2018 through the year before each test. For each fold, [training SQL](../sql/backtest_training.sql) reads positive-ball match contributions and valid pooled benchmarks from strictly earlier seasons. Use each season's own pre-season classifications in both training and testing, with no retrospective fallback.

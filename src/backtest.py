@@ -4,11 +4,14 @@ import argparse
 from collections import Counter
 from contextlib import closing
 from fractions import Fraction
+from hashlib import file_digest, sha256
 from itertools import groupby
 import json
+from pathlib import Path
 from statistics import mean
+from tempfile import NamedTemporaryFile
 
-from src.matchup_metrics import ROOT, connect_metrics
+from src.matchup_metrics import ROOT, SEED, connect_metrics
 from src.trust_rating import rate_contributions
 
 
@@ -17,6 +20,31 @@ TEST_MINIMUM_BALLS = 12
 TRAINING_SQL = ROOT / "sql" / "backtest_training.sql"
 OUTCOME_SQL = ROOT / "sql" / "backtest_outcomes.sql"
 TRUST_LABELS = ("High", "Medium", "Low", "No clear signal")
+REPORT_PATH = ROOT / "data" / "reports" / "development_backtest.json"
+
+
+def report_identity(database):
+    """Identify the local snapshot and method that produced a report."""
+    with Path(database).open("rb") as stream:
+        database_hash = file_digest(stream, "sha256").hexdigest()
+    method = sha256()
+    for relative in ("src/matchup_metrics.py", "src/trust_rating.py", "src/backtest.py",
+                     "sql/matchup_metrics.sql", "sql/backtest_training.sql", "sql/backtest_outcomes.sql"):
+        method.update((ROOT / relative).read_bytes().replace(b"\r\n", b"\n"))
+    return {"format": 1, "database_sha256": database_hash,
+            "seed_sha256": sha256(SEED.read_bytes()).hexdigest(), "method_sha256": method.hexdigest()}
+
+
+def _write_report(path, payload):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                            suffix=".tmp", delete=False) as stream:
+        pending = Path(stream.name)
+    try:
+        pending.write_text(payload + "\n", encoding="utf-8")
+        pending.replace(path)
+    finally:
+        pending.unlink(missing_ok=True)
 
 
 def _slice_key(row):
@@ -113,12 +141,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", default=ROOT / "data" / "development.sqlite")
     parser.add_argument("--include-audit", action="store_true")
+    parser.add_argument("--output", type=Path, nargs="?", const=REPORT_PATH,
+                        help="write a local provenance-checked report instead of printing it")
     args = parser.parse_args()
+    identity = report_identity(args.database) if args.output is not None else None
     with closing(connect_metrics(args.database)) as db:
         report = run_backtest(db)
     if not args.include_audit:
         del report["audit"]
-    print(json.dumps(report, indent=2))
+    if args.output is None:
+        print(json.dumps(report, indent=2))
+        return
+    if report_identity(args.database) != identity:
+        raise RuntimeError("Inputs changed during the backtest; rebuild the report.")
+    report["provenance"] = identity
+    _write_report(args.output, json.dumps(report, indent=2))
+    print(f"Wrote {args.output}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,58 @@
+/* Leave room for Streamlit's 3.75rem toolbar plus a half-rem gap. */
+.stMainBlockContainer { max-width: 86rem; padding-top: 4.25rem; }
+.stMain .mr-brand { width: fit-content; padding: .5rem .8rem; background: #14273c;
+                    color: #f6fbf8; border-radius: .65rem; font-size: 1.35rem; }
+.stSidebar .mr-brand { color: #f6fbf8; }
+[data-testid="stVerticalBlockBorderWrapper"], [data-testid="stMetric"] {
+    background: #fff; border-radius: .7rem;
+}
+.mr-metrics {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.8rem), 1fr));
+    gap: .7rem; margin: 0 0 .5rem;
+}
+.mr-metric, .mr-chart, .mr-brief {
+    background: #fff; border: 1px solid #d9e2de; border-radius: .7rem; padding: .8rem 1rem;
+}
+.mr-metric dt, .mr-brief p, .mr-axis-title, .mr-axis, .mr-bar small { color: #435667; }
+.mr-metric dt { font-size: .83rem; font-weight: 650; }
+.mr-metric dd { font-size: 1.52rem; font-weight: 700; margin: .15rem 0; line-height: 1.22; overflow-wrap: anywhere; }
+.mr-metric small { font-size: .8rem; }
+.mr-brief { border-left: 4px solid #15634d; }
+.mr-brief h2 { margin: .15rem 0; padding: 0; font-size: 1.7rem; overflow-wrap: anywhere; }
+.mr-brief p { margin: .25rem 0 0; }
+.mr-badge {
+    display: inline-block; padding: .15rem .58rem; font-size: .83rem; font-weight: 700;
+    border-radius: .3rem;
+}
+.mr-chart { margin: 0; }
+.mr-chart figcaption { font-weight: 700; margin-bottom: .8rem; }
+.mr-bar + .mr-bar { margin-top: .85rem; }
+.mr-bar-label, .mr-axis { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.mr-bar-label span { min-width: 0; overflow-wrap: anywhere; }
+.mr-bar-label strong { flex: none; font-variant-numeric: tabular-nums; }
+.mr-bar-track { background: #edf2f0; border-radius: .2rem; height: .85rem; margin-top: .23rem; overflow: hidden; }
+.mr-bar-track span { display: block; height: 100%; }
+.mr-bar small { display: block; margin-top: .18rem; font-size: .77rem; }
+.mr-axis { border-top: 1px solid #aab9b3; margin-top: .65rem; font-size: .75rem; }
+.mr-axis-title { text-align: center; margin-top: .25rem; font-size: .82rem; }
+.mr-grid { overflow-x:auto; width:100%; border:1px solid #d9e2de; border-radius:.7rem; background:#fff; }
+.mr-grid:focus-visible { outline:2px solid #15634d; outline-offset:2px; }
+.mr-grid table { width:100%; border-collapse:separate; border-spacing:0; }
+.mr-grid th, .mr-grid td { padding:.75rem .85rem; min-width:8.25rem; text-align:left;
+                           vertical-align:top; border-right:1px solid #e6eeea; border-bottom:1px solid #e6eeea; }
+.mr-grid thead th { background:#edf3f0; color:#243d57; font-size:.83rem; }
+.mr-grid th small { display:block; color:#435667; }
+.mr-grid th:first-child { position:sticky; left:0; z-index:1; min-width:7rem; }
+.mr-grid tbody th { background:#f6f8f7; }
+.mr-cell-gap { display:block; font-size:1.25rem; font-variant-numeric:tabular-nums; line-height:1.1; }
+.mr-cell-sample { display:block; color:#435667; margin:.23rem 0 .42rem; font-size:.8rem; }
+.mr-grid .mr-badge { font-size:.76rem; line-height:1.15; }
+.mr-evidence { background:#f6f8f7; border:1px solid #d9e2de; border-radius:.6rem; padding:.75rem .85rem; }
+.mr-evidence h5 { margin:.2rem 0 .45rem; padding:0; font-size:.9rem; }
+.mr-evidence ul { margin:.35rem 0 .65rem; }
+.mr-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));
+             gap:.45rem; margin:0 0 .65rem; }
+.mr-fields:last-child { margin-bottom:0; }
+.mr-fields > div { background:#fff; padding:.45rem .55rem; border-radius:.35rem; }
+.mr-fields dt { color:#435667; font-size:.79rem; }
+.mr-fields dd { margin:.15rem 0 0; font-size:.88rem; font-weight:700; }
