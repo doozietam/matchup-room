@@ -75,3 +75,17 @@
 | Problems and corrections | The sandbox could not access the existing venv's base Python executable; approved invocation succeeded without installing packages. |
 | Model, effort, selection reason, token usage and session proof | Unavailable here; owner confirmation and proof pending. |
 | Commit and status | No commit or push. Implementation, Codex verification and owner verification complete. |
+
+## E010 — Trust rating and shrinkage
+
+| Field | Record |
+| --- | --- |
+| Date and lifecycle | 24 December 2026 · Plan, Build, Test, Document |
+| Task, capability and original prompts | This chat's “For E010, propose a minimal implementation plan” and “I have reviewed and approved the E010 trust-rating plan.” Used read-only repository inspection for planning, then PowerShell, Python, SQLite and pytest for the approved development implementation. |
+| Owner's methodological decisions | Use benchmarked observations; keep specification thresholds without tuning; use 2,000 season-stratified draws, seed 42, linear percentile interpolation and fixed single-match seasons. |
+| Result and files affected | Added [trust engine](../src/trust_rating.py), [contribution query](../sql/trust_contributions.sql), [unit tests](../tests/test_trust_rating.py), and [methodology and unanswered exercise](TRUST_RATING.md); extended the [E009 integration tests](../tests/test_matchup_metrics.py) and this log. Uses public seed v1 and leaves the database unchanged. Separate historical entry point forces pre-season labels and excludes test-season and later inputs. |
+| Verification | `python -B -m pytest -q tests`: **49 passed in 1.23s**. `python -B -m src.trust_rating a4cc73aa middle pace --first-season 2023 --last-season 2024`: No clear signal; 131 balls, 22 matches, two qualifying seasons; 187 actual vs 191.46 expected; raw gap −3.40, shrunk −2.33, 90% raw interval [−28.44, +18.46]. Read-only reconciliation matched E009 and an identical second bootstrap. Synthetic tests changed test-season and later inputs without changing the historical rating. |
+| Problems and corrections | Sandboxed venv launcher could not access existing base Python; approved invocation succeeded without installing packages. |
+| My verification | On 24 December 2026 the owner completed the hand-calculation exercise, correcting their initial raw strike-rate gap with help from ChatGPT outside Codex. Verified expected runs of 15 and 21, 27 actual runs, a raw gap of −30, a shrunk gap of −10, a weakness flag of Yes, and a Medium rating. The owner explained that the minimum sample requirements were met, but the High-trust ball and qualifying-season requirements were not. The owner also independently ran pytest: **49 passed in 1.21 seconds**. |
+| Model, reasoning effort, selection reason, token usage and session proof | Unavailable here; owner confirmation and session proof pending. |
+| Commit and status | No commit or push. No threshold tuning, backtest execution, hold-out data access or UI work. Implementation, Codex verification and owner verification are complete. |

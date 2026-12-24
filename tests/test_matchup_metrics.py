@@ -5,6 +5,7 @@ import sqlite3
 import pytest
 
 from src.matchup_metrics import ROOT, connect_metrics, install_metrics, summarize
+from src.trust_rating import rate_before_season, rate_matchup
 
 
 BAT, PEER, PACE, SPIN, UNKNOWN = ("a0000001", "a0000002", "b0000001", "b0000002", "b0000003")
@@ -176,3 +177,27 @@ def test_public_seed_does_not_use_persistent_private_style(tmp_path):
         assert summarize(public, BAT) == []
         row = public.execute("SELECT unknown_deliveries FROM matchup_coverage WHERE mode='retrospective'").fetchone()
         assert row[0] == 1
+
+
+def test_historical_trust_uses_only_preseason_data_strictly_before_test_season(db):
+    match(db, "early", 2018)
+    ball(db, "early", 1, runs=6)
+    match(db, "training", 2019)
+    ball(db, "training", 1)
+    ball(db, "training", 2, runs=6, batter=PEER)
+    baseline = rate_before_season(db, BAT, "powerplay", "pace", test_season=2020)
+    assert baseline["mode"] == "preseason"
+    assert baseline["last_season"] == 2019
+    assert (baseline["balls"], baseline["expected_runs"], baseline["raw_gap"]) == (1, 3, -300)
+    retrospective = rate_matchup(db, BAT, "powerplay", "pace", last_season=2019)
+    assert retrospective["balls"] == 2  # 2018 pace was not known before the season.
+
+    for season in (2020, 2021):
+        db.execute("INSERT INTO matchup_public_styles VALUES (?, ?, 'pace', '2019-12-31')",
+                   (PACE, season))
+        match(db, f"future-{season}", season)
+        ball(db, f"future-{season}", 1, runs=6)
+        ball(db, f"future-{season}", 2, runs=4, batter=PEER)
+        assert rate_before_season(db, BAT, "powerplay", "pace", test_season=2020) == baseline
+    with pytest.raises(ValueError, match="development test season"):
+        rate_before_season(db, BAT, "powerplay", "pace", test_season=2025)
