@@ -14,19 +14,19 @@ def test_exact_shrink_boundary_and_flag_precedence(monkeypatch):
     monkeypatch.setattr(trust, "_bootstrap", lambda *_: (Fraction(-35), Fraction(-5)))
     # 40 benchmarked balls and 30 actual runs at a league SR of 100.
     rows = [contribution(2019 + i % 2, i, 4, 3) for i in range(10)]
-    exact = trust._rate(rows)
+    exact = trust.rate_contributions(rows)
     assert (exact["raw_gap"], exact["shrunk_gap"], exact["weakness_flag"]) == (-25, -10, True)
     assert exact["label"] == "Medium"
     rows[0]["runs"] += 1
-    above = trust._rate(rows)
+    above = trust.rate_contributions(rows)
     assert not above["weakness_flag"]
     assert above["label"] == "No clear signal"
     assert "not proof of strength" in above["reasons"][0]
 
-    low = trust._rate([contribution(2019, 1, 20, 0)])
+    low = trust.rate_contributions([contribution(2019, 1, 20, 0)])
     assert low["label"] == "Low" and low["weakness_flag"] and low["diagnostic_only"]
     assert "do not recommend action" in low["reasons"][0]
-    assert trust._rate([contribution(2019, 1, 5, 5)])["label"] == "Low"
+    assert trust.rate_contributions([contribution(2019, 1, 5, 5)])["label"] == "Low"
 
 
 @pytest.mark.parametrize("counts, failed", [
@@ -37,6 +37,13 @@ def test_exact_shrink_boundary_and_flag_precedence(monkeypatch):
 def test_each_minimum_sample_gate(counts, failed):
     label, reasons = trust._label(True, *counts, 0, 0, None)
     assert label == "Low" and any(failed in reason for reason in reasons)
+
+
+def test_raw_rule_flags_exact_boundary_but_not_a_gap_rounded_to_it():
+    exact = trust.rate_contributions([contribution(2019, 1, 10, 9)])
+    above = trust.rate_contributions([contribution(2019, 1, 10001, 9001)])
+    assert exact["raw_gap"] == -10 and exact["raw_weakness_flag"]
+    assert round(above["raw_gap"], 2) == -10 and not above["raw_weakness_flag"]
 
 
 @pytest.mark.parametrize("balls,qualifying,negative,interval,label,reason", [
@@ -54,7 +61,7 @@ def test_high_criteria(balls, qualifying, negative, interval, label, reason):
 
 def test_unavailable_zero_and_unbenchmarked_balls():
     rows = [contribution(2018, 1, 0, 0), contribution(2019, 2, 45, 30, None, None)]
-    missing = trust._rate(rows)
+    missing = trust.rate_contributions(rows)
     assert missing["label"] == "Unavailable"
     assert missing["raw_gap"] is missing["shrunk_gap"] is missing["weakness_flag"] is None
     assert missing["interval"] is None and missing["interval_reason"]
@@ -62,7 +69,7 @@ def test_unavailable_zero_and_unbenchmarked_balls():
         0, 0, 0, 45
     )
     rows.append(contribution(2020, 3, 10, 5))
-    partial = trust._rate(rows)
+    partial = trust.rate_contributions(rows)
     assert (partial["balls"], partial["matches"], partial["seasons"]) == (10, 1, 1)
     assert partial["raw_gap"] == -50
 
@@ -72,7 +79,7 @@ def test_consistency_uses_only_qualifying_seasons_and_exact_zero_is_not_negative
         contribution(2018, 1, 9, 0), contribution(2019, 2, 10, 7),
         contribution(2020, 3, 10, 0, 0, 100), contribution(2021, 4, 10, 9),
     ]
-    result = trust._rate(rows)
+    result = trust.rate_contributions(rows)
     assert result["qualifying_seasons"] == 3
     assert result["negative_qualifying_seasons"] == 2
     assert [s["qualifies"] for s in result["season_details"]] == [False, True, True, True]
@@ -83,8 +90,8 @@ def test_bootstrap_reproducible_even_when_input_order_changes():
         contribution(2018, 1, 5, 2), contribution(2018, 2, 20, 18),
         contribution(2019, 3, 10, 1, 120), contribution(2019, 4, 15, 12, 120),
     ]
-    result = trust._rate(rows)
-    assert result == trust._rate(reversed(rows))
+    result = trust.rate_contributions(rows)
+    assert result == trust.rate_contributions(reversed(rows))
     assert result["interval"][0] < result["raw_gap"] < result["interval"][1]
 
 
@@ -104,7 +111,7 @@ def test_bootstrap_preserves_seasons_and_fixes_single_match_strata(monkeypatch):
         contribution(2018, 1, 5, 0), contribution(2018, 2, 20, 18),
         contribution(2019, 3, 10, 4, 120),
     ]
-    result = trust._rate(rows)
+    result = trust.rate_contributions(rows)
     assert calls == [((2018, 2018), 2)] * 2000
     # Two copies of the first 2018 match plus the fixed 2019 match.
     assert result["interval"] == (-90, -90)

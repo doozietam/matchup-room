@@ -89,3 +89,18 @@
 | My verification | On 24 December 2026 the owner completed the hand-calculation exercise, correcting their initial raw strike-rate gap with help from ChatGPT outside Codex. Verified expected runs of 15 and 21, 27 actual runs, a raw gap of −30, a shrunk gap of −10, a weakness flag of Yes, and a Medium rating. The owner explained that the minimum sample requirements were met, but the High-trust ball and qualifying-season requirements were not. The owner also independently ran pytest: **49 passed in 1.21 seconds**. |
 | Model, reasoning effort, selection reason, token usage and session proof | Unavailable here; owner confirmation and session proof pending. |
 | Commit and status | No commit or push. No threshold tuning, backtest execution, hold-out data access or UI work. Implementation, Codex verification and owner verification are complete. |
+
+## E011 — Expanding-window development backtest
+
+| Field | Record |
+| --- | --- |
+| Date and lifecycle | 24 December 2026 · Plan, Build, Test, Document |
+| Task, capability and original prompts | This chat's “For E011, propose a minimal development-period backtesting plan” and “I have reviewed and approved the E011 development backtest plan.” Used PowerShell, Python, SQLite, pytest and Node for independent audit reconciliation. |
+| Scope and owner decisions | Four test seasons (2021–2024), common training-only candidate selection, public pre-season seed v1, unchanged thresholds; High and Medium shrunk flags combined and separate, Low diagnostic only. No hold-out data, UI, or tuning. |
+| Result and files affected | Added [backtest runner](../src/backtest.py), [training query](../sql/backtest_training.sql), [outcome query](../sql/backtest_outcomes.sql), [backtest tests](../tests/test_backtest.py) and [methodology and results](DEVELOPMENT_BACKTEST.md). Reused [E010 trust logic](../src/trust_rating.py), exposing its exact raw flag and sample check to the backtest; updated [trust tests](../tests/test_trust_rating.py) and this log. |
+| Automated verification | `python -B -m pytest -q tests`: **58 passed in 2.21s**. Synthetic tests cover expanding windows, exact threshold boundaries, missing slices/benchmarks, zero denominator, zero future gap and test/future-data isolation. `python -B -m src.backtest --include-audit`: four folds, 3,983 candidate-season records. Independently reconciled all 95 summary rows against the audit in Node; Samson's 2024 historical and outcome values also matched standalone E010 and E009 queries. No persistent database writes. |
+| Findings | Pooled persistence was 574/1,069 (53.70%) base, 241/370 (65.14%) raw, 111/169 (65.68%) sample-size-only, and 85/129 (65.89%) shrunk High+Medium. The shrunk comparison flagged fewer candidates and did not show a consistent improvement across folds. The methodology records all counts and missing reasons. |
+| Problems and corrections | Sandboxed venv launcher could not reach existing base Python; the approved invocation succeeded without installing packages. No policy or methodology changes. |
+| My verification | On 24 December 2026 the owner completed the hand-calculation exercise. They correctly identified two tested and one untestable flag and corrected the persistence calculation with help from ChatGPT outside Codex. Verified: 100% flag coverage, two tested flags, one untestable flag, one persistent weakness and 50% persistence. The owner independently reran pytest: **58 passed in 1.55 seconds**. |
+| Model, reasoning effort, selection reason, token usage and session proof | Unavailable here; owner confirmation and session proof pending. |
+| Commit and status | No commit or push. Implementation, Codex verification and owner verification complete. |

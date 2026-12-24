@@ -14,6 +14,9 @@ SHRINKAGE_BALLS = 60
 WEAKNESS_THRESHOLD = -10
 BOOTSTRAP_DRAWS = 2000
 BOOTSTRAP_SEED = 42
+MINIMUM_BALLS = 30
+MINIMUM_MATCHES = 10
+MINIMUM_SEASONS = 2
 CONTRIBUTIONS = ROOT / "sql" / "trust_contributions.sql"
 
 
@@ -50,17 +53,22 @@ def _bootstrap(groups, benchmarks):
     return _percentile(draws, 5), _percentile(draws, 95)
 
 
+def _minimum_failures(balls, matches, seasons):
+    minimum_failures = []
+    if balls < MINIMUM_BALLS:
+        minimum_failures.append(f"{balls} benchmarked balls; need {MINIMUM_BALLS}")
+    if matches < MINIMUM_MATCHES:
+        minimum_failures.append(f"{matches} distinct benchmarked matches; need {MINIMUM_MATCHES}")
+    if seasons < MINIMUM_SEASONS:
+        minimum_failures.append(f"{seasons} benchmarked seasons; need {MINIMUM_SEASONS}")
+    return minimum_failures
+
+
 def _label(flag, balls, matches, seasons, qualifying, negative, interval):
     if flag is None:
         return "Unavailable", ["No balls faced with a valid benchmark."]
 
-    minimum_failures = []
-    if balls < 30:
-        minimum_failures.append(f"{balls} benchmarked balls; need 30")
-    if matches < 10:
-        minimum_failures.append(f"{matches} distinct benchmarked matches; need 10")
-    if seasons < 2:
-        minimum_failures.append(f"{seasons} benchmarked seasons; need 2")
+    minimum_failures = _minimum_failures(balls, matches, seasons)
     if minimum_failures:
         return "Low", ["Not enough evidence; do not recommend action.", *minimum_failures]
     if not flag:
@@ -87,7 +95,8 @@ def _label(flag, balls, matches, seasons, qualifying, negative, interval):
     ]
 
 
-def _rate(rows):
+def rate_contributions(rows):
+    """Rate one slice from its whole-match totals and same-season benchmarks."""
     groups = defaultdict(list)
     benchmarks = {}
     excluded_balls = 0
@@ -136,6 +145,8 @@ def _rate(rows):
         "negative_qualifying_seasons": negative, "excluded_balls": excluded_balls,
         "actual_runs": runs if balls else None, "expected_runs": float(expected) if balls else None,
         "raw_gap": float(raw) if raw is not None else None,
+        "raw_weakness_flag": raw <= WEAKNESS_THRESHOLD if raw is not None else None,
+        "meets_minimum_sample": not _minimum_failures(balls, distinct_matches, len(groups)),
         "shrunk_gap": float(shrunk) if shrunk is not None else None,
         "weakness_flag": flag, "diagnostic_only": label == "Low" and flag is True,
         "interval": tuple(map(float, interval)) if interval is not None else None,
@@ -152,7 +163,7 @@ def _rate_slice(db, batter_id, phase, style, mode, first_season, last_season):
         "batter_id": batter_id, "phase": phase, "style": style, "mode": mode,
         "first_season": first_season, "last_season": last_season,
     })
-    result = _rate(rows)
+    result = rate_contributions(rows)
     return dict(result, batter_id=batter_id, phase=phase, style=style,
                 mode=mode, first_season=first_season, last_season=last_season)
 
