@@ -31,9 +31,16 @@ On macOS or Linux, use `.venv/bin/python` in place of the Windows launcher. Repo
 
 In **Match Setup**, choose a team and edit its historical batter shortlist. **Batter Analysis** has the full six-slice grid and drill-down; **Match Plan** exports up to one review candidate per selected batter as an offline HTML file. Open it in a browser and print on A4 or save to PDF. **Backtest Results** compares the methods and trust groups, and **Method & Data** shows eligibility, source credit and Unknown coverage. No lineup is represented as current. In the [verified development backtest](docs/DEVELOPMENT_BACKTEST.md), High-trust flags persisted in 31/49 tested cases (63.27%), versus 54/80 (67.50%) for Medium. These are candidates for review, not proven tactics. Hold-out evaluation is pending.
 
-To run the automated tests:
+## Continuous integration
+
+The [CI workflow](.github/workflows/ci.yml) checks dependencies and runs the full pytest suite on GitHub-hosted Ubuntu with Python 3.14. It runs on pushes to `main`, pull requests and manual dispatch. Tests use synthetic fixtures and the committed public seed; no dataset build, local SQLite database, private materials, hold-out data or repository secrets are needed.
+
+Run the same checks locally:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt pytest
-.\.venv\Scripts\python.exe -B -m pytest -q tests
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt pytest==9.2.0
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider tests
 ```
+
+After pushing, open **Actions → CI** and select the run for your commit (or check the PR’s **Checks** tab). Open **Dependency check and pytest** to see the dependency and test output. Once CI is on the default branch, use **Run workflow → main → Run workflow** for a manual check.
