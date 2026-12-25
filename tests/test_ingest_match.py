@@ -1,10 +1,13 @@
 from contextlib import closing
+from hashlib import sha256
+from io import BytesIO
 import json
 import sqlite3
 from zipfile import ZipFile
 
 import pytest
 
+from src import ingest_development
 from src.ingest_development import build_development, selected_match_ids
 from src.ingest_match import ingest_match
 
@@ -106,7 +109,7 @@ def test_refuses_out_of_scope_season_before_creating_database(tmp_path, match):
     assert not database.exists()
 
 
-def test_batch_accounts_for_files_and_reruns(tmp_path, match):
+def test_batch_accounts_for_files_and_reruns(tmp_path, match, monkeypatch):
     raw_dir = tmp_path / "raw"
     raw_dir.mkdir()
     database = tmp_path / "development.sqlite"
@@ -122,6 +125,8 @@ def test_batch_accounts_for_files_and_reruns(tmp_path, match):
         archive.writestr("2.json", json.dumps(no_play))
         archive.writestr("3.json", "{malformed")
         archive.writestr("4.json", "not to be opened")
+    monkeypatch.setitem(ingest_development.ARCHIVE_SHA256, 2024,
+                        sha256((raw_dir / "2024_male_json.zip").read_bytes()).hexdigest())
 
     for expected in ("imported", "unchanged"):
         report, = build_development([2024], raw_dir, database)
@@ -132,6 +137,28 @@ def test_batch_accounts_for_files_and_reruns(tmp_path, match):
         with closing(sqlite3.connect(database)) as connection:
             assert connection.execute("SELECT COUNT(*) FROM matches").fetchone() == (1,)
             assert connection.execute("SELECT COUNT(*) FROM deliveries").fetchone() == (2,)
+
+
+def test_archive_preflight_rejects_cached_mismatch_before_ingestion(tmp_path, monkeypatch):
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    database = tmp_path / "development.sqlite"
+    (raw_dir / "2023_male_json.zip").write_bytes(b"pinned input")
+    (raw_dir / "2024_male_json.zip").write_bytes(b"different input")
+    monkeypatch.setitem(ingest_development.ARCHIVE_SHA256, 2023, sha256(b"pinned input").hexdigest())
+
+    verified, rejected = build_development([2023, 2024], raw_dir, database)
+    assert verified["files"] == []
+    assert "2024 development archive checksum mismatch" in rejected["archive_error"]
+    assert not database.exists()
+    assert not (raw_dir / "2023").exists()
+
+
+def test_changed_download_is_not_cached(tmp_path, monkeypatch):
+    monkeypatch.setattr(ingest_development, "urlopen", lambda *_args, **_kwargs: BytesIO(b"changed"))
+    with pytest.raises(ValueError, match="checksum mismatch: expected .* found"):
+        ingest_development.download_archive(2024, tmp_path)
+    assert not (tmp_path / "2024_male_json.zip").exists()
 
 
 def test_changed_match_cannot_replace_existing_rows(tmp_path, match):

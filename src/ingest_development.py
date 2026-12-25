@@ -5,6 +5,7 @@ from collections import Counter
 from contextlib import closing
 from datetime import datetime, timezone
 from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 import re
@@ -16,11 +17,29 @@ from src.ingest_match import NoPlayMatch, ingest_match
 
 
 ROOT = Path(__file__).resolve().parents[1]
+ARCHIVE_SHA256 = {
+    2018: "b27bf64f613a6e39385bcb823323667737209864aa368cd5750f36f429980e74",
+    2019: "4ecf77a21d1fa36b37c13011ac2b5c3a1cf4731aa9bc4a53af14d048fd8436ba",
+    2020: "42ccbacb788bb82466cfbaa883d116f62440b145d5c8f2020db1b2cb4f59ed01",
+    2021: "84b5d7c9d6212b2af5f4b8861710ae826b69c89c3756d0a0612f34f3ea81b841",
+    2022: "1a3b94fc32d6ea4e13811b0846283e551699db6bbac550d4fe130be46c5ce2cb",
+    2023: "cf6c36f77af7ad687c4d452cd62c8c37597c45752a12055c9a66c4ef263044ad",
+    2024: "f3b8129074c629fd83388dca1e56a6020fdcc998e9ad074ecbc0dc4875310414",
+}
 DEVELOPMENT_YEARS = range(2018, 2025)
 RAW_DIR = ROOT / "data" / "raw" / "development"
 DATABASE = ROOT / "data" / "development.sqlite"
 IPL_INDEX_ROW = re.compile(r"^(\d{4})-\d{2}-\d{2} - club - IPL - male - ([0-9]+) - ")
 FILE_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error, BadZipFile)
+
+
+def check_archive(year, contents):
+    observed = sha256(contents).hexdigest()
+    expected = ARCHIVE_SHA256[year]
+    if observed != expected:
+        raise ValueError(f"{year} development archive checksum mismatch: expected {expected}, found {observed}. "
+                         "Use the audited archive; this build does not accept a replacement snapshot.")
+    return observed
 
 
 def download_archive(year, raw_dir):
@@ -29,14 +48,17 @@ def download_archive(year, raw_dir):
     filename = f"{year}_male_json.zip"
     url = f"https://cricsheet.org/downloads/{filename}"
     path = raw_dir / filename
-    if not path.exists():
+    if path.exists():
+        digest = check_archive(year, path.read_bytes())
+    else:
         with urlopen(url, timeout=60) as response:
             contents = response.read()
+        digest = check_archive(year, contents)
         with path.open("xb") as archive_file:
             archive_file.write(contents)
     return path, {
         "url": url,
-        "sha256": sha256(path.read_bytes()).hexdigest(),
+        "sha256": digest,
         "archive_file_time_utc": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(),
     }
 
@@ -81,15 +103,27 @@ def import_selected_match(archive, match_id, destination, database):
 def build_development(years, raw_dir, database):
     raw_dir.mkdir(parents=True, exist_ok=True)
     reports = []
+    archives = []
     for year in years:
         report = {"year": year, "files": []}
         reports.append(report)
         try:
             path, provenance = download_archive(year, raw_dir)
             report.update(provenance)
+            archives.append((report, path))
+        except FILE_ERRORS as error:
+            report["archive_error"] = str(error)
+    if len(archives) != len(reports):
+        return reports  # Do not start a build with an unverified input year.
+
+    for report, path in archives:
+        year = report["year"]
+        try:
+            contents = path.read_bytes()
+            check_archive(year, contents)
             destination = raw_dir / str(year)
             destination.mkdir(exist_ok=True)
-            with ZipFile(path) as archive:
+            with ZipFile(BytesIO(contents)) as archive:
                 for match_id in selected_match_ids(archive, year):
                     result = {"match_id": match_id}
                     report["files"].append(result)

@@ -13,7 +13,9 @@ python -m venv .venv
 
 On macOS or Linux, use `python3` to create the environment and `.venv/bin/python` for the two build commands. The build uses the standard library. Ingestion downloads only the 2018–2024 Cricsheet year archives when missing. The mapping step is offline and does not require private audit files.
 
-See [public seed coverage and attribution](docs/BOWLING_STYLE_MAPPING.md) for the expected counts, checksum, and handling of Unknown. The [data profile](docs/DATA_PROFILE.md) lists the archive URLs and audited checksums. New upstream archive revisions may change coverage or the player roster; the counts in the docs refer to the audited inputs.
+See [public seed coverage and attribution](docs/BOWLING_STYLE_MAPPING.md) for the expected counts, checksum, and handling of Unknown. The [data profile](docs/DATA_PROFILE.md) lists the archive URLs and audited checksums. The counts in the docs refer to those audited inputs.
+
+The build accepts only the seven audited archive hashes. If an upstream download or cached ZIP differs, ingestion stops before importing matches and reports the expected and observed hashes. Use the authorised matching snapshot; do not update the expected hashes to make the build pass.
 
 ## Run the Streamlit workspace locally
 

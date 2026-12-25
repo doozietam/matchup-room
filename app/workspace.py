@@ -11,7 +11,7 @@ import streamlit as st
 
 from app.branding import BRAND_CSS, brand
 from app.briefing import briefing, interval_assessment
-from app.data import PHASES, STYLES, batter_matchups, load_coverage, load_setup, read_backtest
+from app.data import PHASES, STYLES, batter_matchups, load_coverage, load_setup, read_backtest, workspace_cache_identity
 from app.match_plan import render_match_plan
 from app.presentation import bar_chart, labelled_fields, metric_cards, trust_badge
 from src.backtest import REPORT_PATH, report_identity
@@ -407,7 +407,8 @@ def main():
         return
     try:
         identity = report_identity(database)
-        cutoff, names, suggestions = cached_setup(database, identity)
+        cache_identity = workspace_cache_identity(identity)
+        cutoff, names, suggestions = cached_setup(database, cache_identity)
         if not suggestions or not cutoff:
             st.info("No development batting appearances are available in this database. Rebuild the 2018–2024 data.")
             return
@@ -424,13 +425,13 @@ def main():
             with st.sidebar.expander("Edit setup"):
                 setup_view(names, suggestions, cutoff, compact=True)
             if view == "Batter Analysis":
-                analysis_view(database, identity, names)
+                analysis_view(database, cache_identity, names)
             elif view == "Match Plan":
-                match_plan_view(database, identity, cutoff, names)
+                match_plan_view(database, cache_identity, cutoff, names)
             elif view == "Backtest Results":
                 backtest_view(report, identity)
             else:
-                method_view(database, identity)
+                method_view(database, cache_identity)
     except (sqlite3.Error, OSError, ValueError):
         st.error("The development inputs could not be read or verified. Rebuild the database and "
                  "check that the committed public seed v1 is unchanged.")

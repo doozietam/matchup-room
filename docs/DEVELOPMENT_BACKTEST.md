@@ -12,6 +12,8 @@ Add `--include-audit` for one record per historical candidate and test season. O
 
 For the Streamlit view, run `.\.venv\Scripts\python.exe -B -m src.backtest --output`. This writes the summary to the ignored `data/reports/development_backtest.json` and records fingerprints of the input database, public seed and analytics code. A rebuilt database or changed method can make the report stale; rerun the same command and reload the app. The app does not silently fall back to old results or regenerate the report on startup.
 
+The report fingerprint includes the seed validator. The workspace separately tracks batter-summary SQL for caching. Reports with invalid types, missing or duplicate rows, inconsistent counts, rates or untestable reasons are rejected with the same rebuild command. These checks do not change the fold or outcome definitions.
+
 ## Method
 
 - Test 2021, 2022, 2023 and 2024 in order, training on 2018 through the year before each test. For each fold, [training SQL](../sql/backtest_training.sql) reads positive-ball match contributions and valid pooled benchmarks from strictly earlier seasons. Use each season's own pre-season classifications in both training and testing, with no retrospective fallback.

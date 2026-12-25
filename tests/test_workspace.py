@@ -188,8 +188,7 @@ def test_report_missing_stale_and_valid(workspace):
     assert list(ui.dataframe[0].value["Persistence"]) == ["N/A"] * 7
     assert not any("Development persistence comparison" in item.proto.body for item in ui.get("html"))
     assert "Low (diagnostic)" in list(ui.dataframe[0].value["Trust"])
-    rows[0].update(persistent=2, tested=3, persistence_rate=2 / 3)
-    report.write_text(json.dumps({"provenance": identity, "summary": rows}), encoding="utf-8")
+    report.write_text(json.dumps({"provenance": identity, "summary": populated_report_rows()}), encoding="utf-8")
     ui.run()
     chart = next(item.proto.body for item in ui.get("html") if "Development persistence comparison" in item.proto.body)
     assert "0%" in chart and "100%" in chart and "2 persistent of 3 tested" in chart
@@ -197,6 +196,56 @@ def test_report_missing_stale_and_valid(workspace):
     database.write_bytes(b"changed snapshot")
     ui.run()
     assert "stale" in ui.warning[0].value
+
+
+def populated_report_rows():
+    cohort = [dict(trust_label="Medium", future_gap=gap, raw_flag=True, sample_size_flag=True,
+                   shrunk_flag=True, persisted=None if gap is None else gap < 0,
+                   untestable_reason="missing_slice" if gap is None else None)
+              for gap in (-20, -5, 0, None)]
+    return [row for season in (None, *TEST_SEASONS)
+            for row in summarize_fold(cohort if season in (None, 2021) else [], season)]
+
+
+@pytest.mark.parametrize("field, value", [
+    ("tested", True), ("tested", -1), ("persistent", 4), ("persistence_rate", "66.67%"),
+    ("persistence_rate", 0.5), ("flag_coverage", 0), ("mean_future_gap", float("nan")),
+    ("untestable_reasons", []), ("untestable_reasons", {"missing_slice": 2}),
+    ("untestable_reasons", {"unknown_reason": 1}), ("test_season", []), ("diagnostic_only", "false"),
+])
+def test_rejects_invalid_report_fields(tmp_path, field, value):
+    report = tmp_path / "report.json"
+    rows = populated_report_rows()
+    rows[0][field] = value
+    report.write_text(json.dumps({"provenance": {}, "summary": rows}), encoding="utf-8")
+    with pytest.raises(ValueError, match="The report"):
+        data.read_backtest(report, {})
+
+
+def test_inconsistent_report_offers_rebuild(workspace):
+    ui, database, report = workspace
+    identity = report_identity(database)
+    rows = populated_report_rows()
+    overall = rows[0]
+    # The row is internally valid, but disagrees with the four folds combined.
+    overall.update(persistent=3, persistence_rate=1.0)
+    report.write_text(json.dumps({"provenance": identity, "summary": rows}), encoding="utf-8")
+    ui.radio[0].set_value("Backtest Results").run()
+    assert not ui.exception
+    assert "seasonal folds" in ui.warning[0].value
+    assert "src.backtest --output" in ui.code[0].value
+
+
+def test_workspace_cache_identity_includes_summary_sql(tmp_path, monkeypatch):
+    sql = tmp_path / "sql"
+    sql.mkdir()
+    summary = sql / "matchup_summary.sql"
+    monkeypatch.setattr(data, "ROOT", tmp_path)
+    identity = {"format": 1}
+    summary.write_text("SELECT 1", encoding="ascii")
+    before = data.workspace_cache_identity(identity)
+    summary.write_text("SELECT 2", encoding="ascii")
+    assert data.workspace_cache_identity(identity) != before
 
 
 def test_missing_database(workspace):

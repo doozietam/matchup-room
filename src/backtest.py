@@ -28,7 +28,7 @@ def report_identity(database):
     with Path(database).open("rb") as stream:
         database_hash = file_digest(stream, "sha256").hexdigest()
     method = sha256()
-    for relative in ("src/matchup_metrics.py", "src/trust_rating.py", "src/backtest.py",
+    for relative in ("src/matchup_metrics.py", "src/map_bowling_styles.py", "src/trust_rating.py", "src/backtest.py",
                      "sql/matchup_metrics.sql", "sql/backtest_training.sql", "sql/backtest_outcomes.sql"):
         method.update((ROOT / relative).read_bytes().replace(b"\r\n", b"\n"))
     return {"format": 1, "database_sha256": database_hash,

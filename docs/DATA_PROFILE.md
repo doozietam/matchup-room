@@ -14,6 +14,8 @@ The command downloads only the seven **By Year → Men → JSON** archives from 
 
 The Git-ignored per-file report is `data/raw/development/report-through-2024.json`. It records the archive URL, checksum and local archive write time in UTC, plus each selected match ID and disposition. Keep the cached ZIPs to reproduce this exact snapshot: upstream revisions may change the contents of future downloads. An identical file is skipped on rerun; a changed file for an existing match ID is reported, not overwritten. A source-marked no-result file with no deliveries is an intentional exclusion; other invalid inputs are reported as failures, and a failed match leaves no partially inserted rows.
 
+E013 verifies every requested archive against the hashes below before importing matches. A mismatched cache is left untouched; a mismatched download is not saved. Restore the matching audited archive through an authorised source before retrying. No replacement snapshot is adopted automatically.
+
 ## Source snapshots and coverage
 
 Downloaded **2026-12-19 UTC**. Each year links to its exact source URL; the hashes identify the downloaded ZIPs.
@@ -36,13 +38,13 @@ Downloaded **2026-12-19 UTC**. Each year links to its exact source URL; the hash
 - SQLite held **459 matches, 398 player IDs, 933 innings, 110,460 delivery records and 5,512 wicket records**. The database passed `integrity_check` and `foreign_key_check`; delivery IDs were unique and dates stayed in 2018–2024. All 933 innings agreed with the JSON on delivery counts, bat runs, extras, totals, legal-ball counts and wicket-event counts. A legal ball excludes wides and no-balls; a delivery record includes them.
 - All selected files used JSON format **1.3.0**. The source's season label `2020/21` was preserved for the 2020 IPL archive. Team names remain as supplied (e.g., Bangalore/Bengaluru); canonical team aliases are deferred. People are joined by Cricsheet ID, not display name.
 - Retained for reconciliation: **16 super-over innings**, **5 D/L matches**, **7 regular innings with a recorded target below 20 overs**, **2 played no-results** (IDs `1178424`, `1359519`), and **1 source-marked miscounted over**. No standalone innings penalty runs were recorded in this snapshot. These categories can overlap. The target field is not proof that every other innings had a full quota. Analytical exclusions and official innings limits still need validation; no matchup measures were built.
-- Codex checked the innings below against published scorecards. The owner's independent check of the five-scorecard requirement is still pending; E006 independently verified the 2024 first over, not all of these innings.
+- Codex checked the innings below against published scorecards. The owner independently reconciled both innings and the revised target of the 2023 final (E007). The E006 check covered only a 2024 first over, and E009 covered a 2024 delivery-view-to-aggregate check; neither establishes an owner scorecard reconciliation for 2024. See the [four remaining owner exercises](OWNER_SCORECARD_CHECKS.md).
 
 | Match and scorecard | Innings checked | SQLite and scorecard | Extras |
 | --- | --- | --- | ---: |
 | [2018 final](https://www.cricbuzz.com/live-cricket-scorecard/20120/indian-premier-league-2018-final), `1136620` | Sunrisers Hyderabad | 178/6 (20.0) | 8 |
 | [2019 final](https://www.cricbuzz.com/live-cricket-scorecard/22509/mi-vs-csk-final-indian-premier-league-2019), `1181768` | Mumbai Indians | 149/8 (20.0) | 3 |
 | [2020 final](https://www.cricbuzz.com/live-cricket-scorecard/31622/indian-premier-league-2020-final), `1237181` | Delhi Capitals | 156/7 (20.0) | 4 |
-| [2021 final](https://www.hindustantimes.com/cricket/live-full-scorecard-csk-vs-kkr-ipl-2021-final-chennai-super-kings-vs-kolkata-knight-riders-t20-ckkr10152021204199), `1254117` | Chennai Super Kings | 192/3 (20.0) | 6 |
+| [2021 final](https://m.cricbuzz.com/live-cricket-scorecard/37676/csk-vs-kkr-final-indian-premier-league-2021), `1254117` | Chennai Super Kings | 192/3 (20.0) | 6 |
 | [2023 final](https://www.cricbuzz.com/live-cricket-scorecard/72622/csk-vs-gt-final-reserve-day-indian-premier-league-2023), `1370353` | Chennai Super Kings, reduced chase | 171/5 (15.0) | 5 |
 | [2024 opener](https://www.cricbuzz.com/live-cricket-scorecard/89654/csk-vs-rcb-1st-match-indian-premier-league-2024), `1422119` | Royal Challengers Bengaluru | 173/6 (20.0) | 13 |
