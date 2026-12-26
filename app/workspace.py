@@ -15,6 +15,7 @@ from app.data import PHASES, STYLES, batter_matchups, load_coverage, load_setup,
 from app.match_plan import render_match_plan
 from app.presentation import bar_chart, labelled_fields, metric_cards, trust_badge
 from src.backtest import REPORT_PATH, report_identity
+from src.release_bundle import CACHE, install_bundle
 from src.matchup_metrics import ROOT
 
 
@@ -387,7 +388,7 @@ def method_view(database, identity):
                  "for batter analysis; backtests use pre-season evidence only.")
         st.markdown("Match data: [Cricsheet](https://cricsheet.org/) ([ODC-BY 1.0](https://opendatacommons.org/licenses/by/1-0/)). "
                     "Public seed v1 uses dated Wikipedia revisions with attribution. "
-                    "E009–E011 development method; hold-out method freeze not yet recorded.")
+                    "E009–E011 development method is frozen for V1; hold-out evaluation is pending.")
 
 
 def main():
@@ -401,6 +402,17 @@ def main():
 
     database = Path(os.environ.get("MATCHUP_ROOM_DATABASE", ROOT / "data" / "development.sqlite"))
     report = Path(os.environ.get("MATCHUP_ROOM_BACKTEST", REPORT_PATH))
+    local_bundle = os.environ.get("MATCHUP_ROOM_BUNDLE")
+    explicit_inputs = "MATCHUP_ROOM_DATABASE" in os.environ or "MATCHUP_ROOM_BACKTEST" in os.environ
+    if local_bundle is not None or (not explicit_inputs and not database.is_file()):
+        try:
+            bundle = None if local_bundle is None else Path(local_bundle)
+            cache = Path(os.environ.get("MATCHUP_ROOM_RELEASE_CACHE", CACHE))
+            database, report = install_bundle(bundle, cache=cache)
+        except (OSError, ValueError) as exc:
+            st.warning(f"The public development release is unavailable or could not be verified: {exc}")
+            st.caption("See the runnable release instructions in the README. No other dataset was loaded.")
+            return
     if not database.is_file():
         st.warning("Development database missing. Build it from the project root, then reload this page.")
         st.code(BUILD, language="bash")

@@ -1,0 +1,18 @@
+Matchup Room development release v1 — IPL 2018–2024 only
+
+This database adapts Cricsheet's audited Men's IPL JSON into SQLite.
+Source and attribution: https://cricsheet.org/
+Cricsheet JSON database licence: Open Data Commons Attribution 1.0 (ODC-BY 1.0).
+https://cricsheet.org/licensing/
+https://opendatacommons.org/licenses/by/1-0/
+
+The development report aggregates these match records using the public bowling-style
+seed v1. The seed compilation credits Wikipedia contributors with dated revisions; it
+is licensed CC BY-SA 4.0 to the extent copyright applies. The matching source checkout
+contains the seed with per-record revision links and its attribution documentation.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Source repository, public seed, archive hashes, methodology and attribution:
+https://github.com/doozietam/matchup-room
+
+This is a development backtest, not a 2025–2026 hold-out evaluation or a prediction.

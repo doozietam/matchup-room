@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "url": "https://github.com/doozietam/matchup-room/releases/download/v1.0.0/matchup-room-development-v1.zip",
+  "source_revision": "336d13800e653a0b269a2484af767a6d248a5c79",
+  "methodology_freeze": "0cf2f8431990e332b17f8e3c33b7b3598ce420a6",
+  "archive_sha256": {
+    "2018": "b27bf64f613a6e39385bcb823323667737209864aa368cd5750f36f429980e74",
+    "2019": "4ecf77a21d1fa36b37c13011ac2b5c3a1cf4731aa9bc4a53af14d048fd8436ba",
+    "2020": "42ccbacb788bb82466cfbaa883d116f62440b145d5c8f2020db1b2cb4f59ed01",
+    "2021": "84b5d7c9d6212b2af5f4b8861710ae826b69c89c3756d0a0612f34f3ea81b841",
+    "2022": "1a3b94fc32d6ea4e13811b0846283e551699db6bbac550d4fe130be46c5ce2cb",
+    "2023": "cf6c36f77af7ad687c4d452cd62c8c37597c45752a12055c9a66c4ef263044ad",
+    "2024": "f3b8129074c629fd83388dca1e56a6020fdcc998e9ad074ecbc0dc4875310414"
+  },
+  "public_seed_sha256": "e964dd6763fcc8565153a9c7311c6d35b2e67018b3041bf2557944ea15be3607",
+  "match_counts": {
+    "2018": 60,
+    "2019": 60,
+    "2020": 60,
+    "2021": 60,
+    "2022": 74,
+    "2023": 74,
+    "2024": 71
+  },
+  "summary_rows": 95,
+  "report_provenance": {
+    "format": 1,
+    "database_sha256": "160b8128d5751718ee10a1fbd6df3c07779627ca8420527428d479869296fba7",
+    "seed_sha256": "e964dd6763fcc8565153a9c7311c6d35b2e67018b3041bf2557944ea15be3607",
+    "method_sha256": "8d9afa9485d5c70e5082df7616fff9bc44c4943b059f3fa7c89929bb71d64056"
+  },
+  "bundle": {
+    "size": 3811191,
+    "sha256": "424f1af670c4f00e170e8222adffafbc46589525bed8534644e2feee783d5af8"
+  },
+  "files": {
+    "development.sqlite": {
+      "size": 14340096,
+      "sha256": "160b8128d5751718ee10a1fbd6df3c07779627ca8420527428d479869296fba7"
+    },
+    "development_backtest.json": {
+      "size": 49149,
+      "sha256": "9816fd475011fb37b21b31c8790dc0bea1dc5e6b404f7a3178d022f3f00e1b84"
+    },
+    "NOTICE.txt": {
+      "size": 936,
+      "sha256": "4613538992fcbf5ade2870016a92258e238c0a5ee51aa8e06ecba03d44c1249f"
+    }
+  }
+}
