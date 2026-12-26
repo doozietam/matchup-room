@@ -1,6 +1,6 @@
 """Read-only workspace data; analytics stay in the existing SQL and Python engines."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import closing
 from hashlib import sha256
 import json
@@ -18,6 +18,7 @@ TEAM_ALIASES = {
 }
 PHASES = {"powerplay": "Powerplay", "middle": "Middle", "death": "Death"}
 STYLES = ("pace", "spin")
+HEAD_TO_HEAD_SQL = ROOT / "sql" / "head_to_head.sql"
 REPORT_FIELDS = {
     "test_season", "method", "trust_group", "candidate_count", "flags", "tested",
     "untestable", "persistent", "flag_coverage", "persistence_rate", "mean_future_gap",
@@ -66,6 +67,51 @@ def load_setup(database):
         ordered = sorted(counts, key=lambda batter: (-counts[batter], names[batter], batter))
         suggestions[team] = {"season": latest, "batters": ordered[:5]}
     return cutoff, names, suggestions
+
+
+def load_bowling_setup(database):
+    """Use the fielding team in each recorded innings, not a player's current team."""
+    with closing(connect_metrics(database)) as db:
+        appearances = db.execute("""
+            SELECT CASE i.batting_team
+                       WHEN m.team_one THEN m.team_two
+                       WHEN m.team_two THEN m.team_one
+                   END AS team, d.season, d.bowler_id, p.display_name,
+                   COUNT(DISTINCT d.match_id) AS matches
+            FROM matchup_development_deliveries AS d
+            JOIN deliveries AS ball USING (delivery_id)
+            JOIN matches AS m ON m.match_id = ball.match_id
+            JOIN innings AS i ON i.match_id = ball.match_id AND i.innings_number = ball.innings_number
+            JOIN players AS p ON p.player_id = d.bowler_id
+            WHERE i.super_over = 0
+            GROUP BY team, d.season, d.bowler_id
+        """).fetchall()
+
+    # Pool appearances under the same canonical franchise name.
+    teams = defaultdict(lambda: defaultdict(Counter))
+    names = {}
+    for row in appearances:
+        if row["team"] is None:
+            continue
+        team = TEAM_ALIASES.get(row["team"], row["team"])
+        bowler = row["bowler_id"]
+        names[bowler] = row["display_name"]
+        teams[team][row["season"]][bowler] += row["matches"]
+    suggestions = {}
+    for team, seasons in teams.items():
+        latest = max(seasons)
+        counts = seasons[latest]
+        ordered = sorted(counts, key=lambda bowler: (-counts[bowler], names[bowler], bowler))
+        suggestions[team] = {"season": latest, "bowlers": ordered[:5]}
+    return names, suggestions
+
+
+def head_to_head(database, batter_id, bowler_id, first, last):
+    with closing(connect_metrics(database)) as db:
+        rows = db.execute(HEAD_TO_HEAD_SQL.read_text(encoding="utf-8"), {
+            "batter": batter_id, "bowler": bowler_id, "first": first, "last": last,
+        })
+        return {row["phase"]: dict(row) for row in rows}
 
 
 def batter_matchups(database, batter_id, first_season, last_season):

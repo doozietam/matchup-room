@@ -33,6 +33,27 @@ On macOS or Linux, use `.venv/bin/python` in place of the Windows launcher. Repo
 
 In **Match Setup**, choose a team and edit its historical batter shortlist. **Batter Analysis** has the full six-slice grid and drill-down; **Match Plan** exports up to one review candidate per selected batter as an offline HTML file. Open it in a browser and print on A4 or save to PDF. **Backtest Results** compares the methods and trust groups, and **Method & Data** shows eligibility, source credit and Unknown coverage. No lineup is represented as current. In the [verified development backtest](docs/DEVELOPMENT_BACKTEST.md), High-trust flags persisted in 31/49 tested cases (63.27%), versus 54/80 (67.50%) for Medium. These are candidates for review, not proven tactics. Hold-out evaluation is pending.
 
+### Head-to-Head feature branch
+
+In **Match Setup**, choose the opposition batting team and a different **Own bowling team**. Edit both historical shortlists, then choose one batter and one bowler in **Head-to-Head**. The teams suggest players, not filters: the lookup follows player IDs across eligible IPL encounters in the chosen 2018–2024 season range, including previous teams. Unknown-style bowlers are included. Match and season counts require positive balls faced; a wide stumping can record a dismissal without a ball faced. Rates are unavailable in such a sample, which is different from no eligible encounter.
+
+You can add one phase to the on-screen **Match Plan**. Changing the selection clears that evidence. It is descriptive history, not a trust rating, ranking, prediction or bowling recommendation, and it is not included in the one-page HTML export. The feature branch uses the unchanged verified V1 bundle and development backtest.
+
+**Independent SQL exercise:** Use the verified development database. For Dhoni against Bumrah in the powerplay of match `1216521`, join the two player IDs to `players` if you want to confirm the names. First inspect the individual deliveries. Then aggregate runs and balls faced and count matches and seasons with positive balls. In the raw records, powerplay uses indices 0–5 and wides do not count as balls faced:
+
+```sql
+SELECT d.match_id, d.over_number, d.delivery_position, d.batter_runs,
+       json_type(d.extras_json, '$.wides') IS NULL AS ball_faced
+FROM deliveries AS d
+JOIN innings AS i USING (match_id, innings_number)
+WHERE d.match_id = '1216521'
+  AND d.batter_id = '4a8a2e3b' AND d.bowler_id = '462411b3'
+  AND i.super_over = 0 AND d.over_number BETWEEN 0 AND 5
+ORDER BY d.innings_number, d.over_number, d.delivery_position;
+```
+
+This exercise targets a known eligible match. Use **2020–2020** in the app and compare the Powerplay row; the app also applies the full frozen eligibility rules.
+
 ## Continuous integration
 
 The [CI workflow](.github/workflows/ci.yml) checks dependencies and runs the full pytest suite on GitHub-hosted Ubuntu with Python 3.14. It runs on pushes to `main`, pull requests and manual dispatch. Tests use synthetic fixtures and the committed public seed; no dataset build, local SQLite database, private materials, hold-out data or repository secrets are needed.
