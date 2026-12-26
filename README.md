@@ -33,11 +33,11 @@ On macOS or Linux, use `.venv/bin/python` in place of the Windows launcher. Repo
 
 In **Match Setup**, choose a team and edit its historical batter shortlist. **Batter Analysis** has the full six-slice grid and drill-down; **Match Plan** exports up to one review candidate per selected batter as an offline HTML file. Open it in a browser and print on A4 or save to PDF. **Backtest Results** compares the methods and trust groups, and **Method & Data** shows eligibility, source credit and Unknown coverage. No lineup is represented as current. In the [verified development backtest](docs/DEVELOPMENT_BACKTEST.md), High-trust flags persisted in 31/49 tested cases (63.27%), versus 54/80 (67.50%) for Medium. These are candidates for review, not proven tactics. Hold-out evaluation is pending.
 
-### Head-to-Head feature branch
+### Head-to-Head in the first public release
 
 In **Match Setup**, choose the opposition batting team and a different **Own bowling team**. Edit both historical shortlists, then choose one batter and one bowler in **Head-to-Head**. The teams suggest players, not filters: the lookup follows player IDs across eligible IPL encounters in the chosen 2018–2024 season range, including previous teams. Unknown-style bowlers are included. Match and season counts require positive balls faced; a wide stumping can record a dismissal without a ball faced. Rates are unavailable in such a sample, which is different from no eligible encounter.
 
-You can add one phase to the on-screen **Match Plan**. Changing the selection clears that evidence. It is descriptive history, not a trust rating, ranking, prediction or bowling recommendation, and it is not included in the one-page HTML export. The feature branch uses the unchanged verified V1 bundle and development backtest.
+You can add one phase to the on-screen **Match Plan**. Changing the selection clears that evidence. It is descriptive history, not a trust rating, ranking, prediction or bowling recommendation, and it is not included in the one-page HTML export. This addition was merged in [PR #1](https://github.com/doozietam/matchup-room/pull/1). It uses the unchanged verified development bundle and does not modify the [frozen V1 statistical methodology](docs/METHODOLOGY_FREEZE_V1.md) or development backtest.
 
 **Independent SQL exercise:** Use the verified development database. For Dhoni against Bumrah in the powerplay of match `1216521`, join the two player IDs to `players` if you want to confirm the names. First inspect the individual deliveries. Then aggregate runs and balls faced and count matches and seasons with positive balls. In the raw records, powerplay uses indices 0–5 and wides do not count as balls faced:
 
