@@ -120,6 +120,55 @@ def matchup_grid_html(ui):
     return next(item.proto.body for item in ui.get("html") if 'class="mr-grid"' in item.proto.body)
 
 
+def test_head_to_head_shortlists_evidence_and_cache(workspace, monkeypatch):
+    ui, _, _ = workspace
+    calls, exports = [], []
+    monkeypatch.setattr(data, "load_bowling_setup", lambda _: (
+        {"x": "First Bowler", "y": "Second Bowler"},
+        {"Second Team": {"season": 2024, "bowlers": ["x"]}},
+    ))
+
+    def pair(_, batter, bowler, first, last):
+        calls.append((batter, bowler, first, last))
+        return {"middle": dict(runs=0, balls=0, dismissals=1, matches=0, seasons=0,
+                               strike_rate=None, dot_pct=None, boundary_pct=None)}
+
+    original_download = st.download_button
+
+    def capture_download(label, html, **options):
+        exports.append(html)
+        return original_download(label, html, **options)
+
+    monkeypatch.setattr(data, "head_to_head", pair)
+    monkeypatch.setattr(st, "download_button", capture_download)
+    assert ui.selectbox(key="bowling_team").options == ["Second Team"]
+    ui.selectbox(key="bowling_team").select("Second Team").run()
+    assert ui.multiselect(key="bowlers").value == ["x"]
+    ui.multiselect(key="bowlers").set_value(["x", "y"]).run()
+    ui.radio[0].set_value("Head-to-Head").run()
+    assert not ui.exception
+    assert calls == [("a", "x", 2018, 2024)]
+    table = ui.table[0].value
+    assert table["Evidence"].tolist() == ["No eligible encounters", "Recorded deliveries; zero balls faced",
+                                          "No eligible encounters"]
+    assert table.loc[1, ["Strike rate", "Credited dismissals", "Matches with balls faced",
+                          "Seasons with balls faced"]].tolist() == ["N/A", "1", "0", "0"]
+    ui.selectbox(key="pair_bowler").select("y").run()
+    assert calls[-1] == ("a", "y", 2018, 2024)
+    next(button for button in ui.button if button.label == "Add to on-screen Match Plan").click().run()
+    ui.radio[0].set_value("Match Plan").run()
+    assert ui.table[0].value.iloc[0]["Matchup"] == "First Batter vs Second Bowler"
+    assert "Second Bowler" not in exports[-1]
+    assert calls == [("a", "x", 2018, 2024), ("a", "y", 2018, 2024)]
+    ui.slider(key="seasons").set_value((2022, 2024)).run()
+    assert not any(block.value == "Selected head-to-head evidence" for block in ui.subheader)
+    ui.radio[0].set_value("Head-to-Head").run()
+    assert calls[-1][2:] == (2022, 2024)
+    ui.selectbox(key="opposition").select("Second Team").run()
+    assert ui.selectbox(key="bowling_team").value is None
+    assert not ui.exception
+
+
 def test_other_batters_show_separate_counts_for_mixed_evidence(workspace, monkeypatch):
     ui, _, _ = workspace
     monkeypatch.setattr(data, "batter_matchups", lambda *_: [

@@ -1,6 +1,7 @@
 """Matchup Room's local, development-only Streamlit workspace."""
 
 from collections import Counter
+from hashlib import sha256
 from html import escape
 from math import ceil
 import os
@@ -11,7 +12,10 @@ import streamlit as st
 
 from app.branding import BRAND_CSS, brand
 from app.briefing import briefing, interval_assessment
-from app.data import PHASES, STYLES, batter_matchups, load_coverage, load_setup, read_backtest, workspace_cache_identity
+from app.data import (
+    HEAD_TO_HEAD_SQL, PHASES, STYLES, batter_matchups, head_to_head, load_bowling_setup,
+    load_coverage, load_setup, read_backtest, workspace_cache_identity,
+)
 from app.match_plan import render_match_plan
 from app.presentation import bar_chart, labelled_fields, metric_cards, trust_badge
 from src.backtest import REPORT_PATH, report_identity
@@ -19,12 +23,14 @@ from src.release_bundle import CACHE, install_bundle
 from src.matchup_metrics import ROOT
 
 
-VIEWS = ("Match Setup", "Batter Analysis", "Match Plan", "Backtest Results", "Method & Data")
+VIEWS = ("Match Setup", "Batter Analysis", "Head-to-Head", "Match Plan", "Backtest Results", "Method & Data")
 BUILD = "python -m src.ingest_development"
 REBUILD = "python -m src.backtest --output"
 DEVELOPMENT = "IPL 2018–2024 development data · Public seed v1 · 2025–2026 hold-out evaluation pending."
 REVIEW = "High and Medium are candidates for tactical review, not guaranteed weaknesses or proven tactics."
 BACKTEST_LIMIT = "High did not outperform Medium in the verified E011 development backtest."
+PAIR_HISTORY = ("Teams suggest players, not filters: this includes eligible IPL encounters in the selected seasons "
+                "for these player IDs, including previous teams.")
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -42,6 +48,21 @@ def cached_coverage(database, identity):
     return load_coverage(database)
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def cached_bowling_setup(database, identity):
+    return load_bowling_setup(database)
+
+
+@st.cache_data(show_spinner=False, max_entries=128)
+def cached_pair(database, identity, sql_hash, batter, bowler, seasons):
+    return head_to_head(database, batter, bowler, *seasons)
+
+
+def pair_rows(database, identity, batter, bowler):
+    sql_hash = sha256(HEAD_TO_HEAD_SQL.read_bytes()).hexdigest()
+    return cached_pair(database, identity, sql_hash, batter, bowler, st.session_state["seasons"])
+
+
 def number(value, places=0, *, signed=False):
     if value is None:
         return "N/A"
@@ -54,6 +75,19 @@ def percent(value):
 
 def reset_batters(suggestions):
     st.session_state["batters"] = list(suggestions.get(st.session_state["opposition"], {}).get("batters", []))
+    if st.session_state.get("bowling_team") == st.session_state["opposition"]:
+        st.session_state["bowling_team"] = None
+        st.session_state["bowlers"] = []
+    clear_pair_evidence()
+
+
+def clear_pair_evidence():
+    st.session_state.pop("plan_pair", None)
+
+
+def reset_bowlers():
+    st.session_state.pop("bowlers", None)
+    clear_pair_evidence()
 
 
 def batter_labeler(names):
@@ -66,7 +100,7 @@ def batter_labeler(names):
     return label
 
 
-def setup_view(names, suggestions, cutoff, *, compact=False):
+def setup_view(database, identity, names, suggestions, cutoff, *, compact=False):
     if not compact:
         st.header("Match Setup")
     with st.container(border=not compact):
@@ -77,14 +111,34 @@ def setup_view(names, suggestions, cutoff, *, compact=False):
                    "This is a historical shortlist, not a confirmed current squad.")
     with st.container(border=not compact):
         st.multiselect("Selected batters", sorted(names, key=lambda key: (names[key], key)),
-                       key="batters", format_func=batter_labeler(names), max_selections=11)
+                       key="batters", format_func=batter_labeler(names), max_selections=11,
+                       on_change=clear_pair_evidence)
+    bowler_names = {}
     with st.container(border=not compact):
-        st.slider("Analysis seasons", 2018, 2024, key="seasons")
+        bowling_team = st.selectbox("Own bowling team", [name for name in suggestions if name != team],
+                                    index=None, key="bowling_team",
+                                    on_change=reset_bowlers)
+        if bowling_team:
+            bowler_names, bowling_suggestions = cached_bowling_setup(database, identity)
+            suggested = bowling_suggestions.get(bowling_team)
+            if "bowlers" not in st.session_state:
+                st.session_state["bowlers"] = list(suggested["bowlers"]) if suggested else []
+            if suggested:
+                st.caption(f"Suggested from {suggested['season']} bowling appearances for {bowling_team}. "
+                           "This is a historical shortlist, not a confirmed current squad.")
+            else:
+                st.caption("No recorded bowling suggestions for this team. Edit the historical shortlist manually.")
+            st.multiselect("Selected bowlers", sorted(bowler_names, key=lambda key: (bowler_names[key], key)),
+                           key="bowlers", format_func=batter_labeler(bowler_names), max_selections=11,
+                           on_change=clear_pair_evidence)
+    with st.container(border=not compact):
+        st.slider("Analysis seasons", 2018, 2024, key="seasons", on_change=clear_pair_evidence)
         st.caption("Includes each batter's full eligible IPL history in these seasons, not just matches for or against the opposition.")
     if not compact:
         first, last = st.session_state["seasons"]
         metric_cards([("Selected batters", len(st.session_state["batters"]), "Editable shortlist"),
                       ("Analysis seasons", f"{first}–{last}", "Inclusive"), ("Data cutoff", cutoff, "Development data")])
+    return bowler_names
 
 
 def selected_matchups(database, identity, names):
@@ -203,12 +257,84 @@ def analysis_view(database, identity, names):
         show_matchup_details(row)
 
 
-def match_plan_view(database, identity, cutoff, names):
+def head_to_head_view(database, identity, names, bowler_names):
+    st.header("Head-to-Head")
+    st.caption(PAIR_HISTORY)
+    st.caption("Descriptive history only. Small samples do not establish a weakness or predict a future result.")
+    batters = st.session_state["batters"]
+    bowlers = st.session_state.get("bowlers", []) if bowler_names else []
+    if not batters or not bowlers:
+        st.info("Choose two historical teams and add batters and bowlers in Match Setup.")
+        return
+
+    saved = st.session_state.get("plan_pair")
+    default_batter = batters.index(saved[0]) if saved and saved[0] in batters else 0
+    left, right = st.columns(2)
+    batter = left.selectbox("Head-to-head batter", batters, index=default_batter, key="pair_batter",
+                            format_func=batter_labeler(names), on_change=clear_pair_evidence)
+    opponents = [bowler for bowler in bowlers if bowler != batter]
+    if not opponents:
+        st.info("Choose a different bowler; a player cannot face themselves.")
+        return
+    default_bowler = opponents.index(saved[1]) if saved and saved[1] in opponents else 0
+    bowler = right.selectbox("Head-to-head bowler", opponents, index=default_bowler, key="pair_bowler",
+                             format_func=batter_labeler(bowler_names), on_change=clear_pair_evidence)
+    first, last = st.session_state["seasons"]
+    st.caption(f"{first}–{last} · Bowler style is not required for a direct matchup.")
+    rows = pair_rows(database, identity, batter, bowler)
+    table = []
+    for phase, label in PHASES.items():
+        row = rows.get(phase, {})
+        status = ("No eligible encounters" if not row else
+                  "Recorded deliveries; zero balls faced" if not row["balls"] else "Balls faced")
+        table.append({
+            "Phase": label, "Runs": number(row.get("runs")), "Balls faced": number(row.get("balls")),
+            "Strike rate": number(row.get("strike_rate"), 2), "Credited dismissals": number(row.get("dismissals")),
+            "Batter dot %": number(row.get("dot_pct"), 2), "Boundary %": number(row.get("boundary_pct"), 2),
+            "Matches with balls faced": number(row.get("matches", 0)),
+            "Seasons with balls faced": number(row.get("seasons", 0)), "Evidence": status,
+        })
+    st.table(table)
+    st.caption("Match and season counts require positive balls faced. At zero balls, rates are N/A, "
+               "but a credited dismissal can still count. Scroll the table for all columns.")
+    if rows:
+        eligible_phases = [phase for phase in PHASES if phase in rows]
+        index = eligible_phases.index(saved[2]) if saved and saved[2] in eligible_phases else 0
+        phase = st.selectbox("Evidence phase", eligible_phases, index=index, format_func=PHASES.get,
+                             key="pair_phase", on_change=clear_pair_evidence)
+        if st.button("Add to on-screen Match Plan"):
+            st.session_state["plan_pair"] = (batter, bowler, phase, st.session_state["seasons"])
+            st.success(f"{PHASES[phase]} evidence added to the on-screen Match Plan only.")
+
+
+def show_pair_evidence(database, identity, names, bowler_names):
+    saved = st.session_state.get("plan_pair")
+    if not saved:
+        return
+    batter, bowler, phase, seasons = saved
+    if (seasons != st.session_state["seasons"] or batter not in st.session_state["batters"]
+            or bowler not in st.session_state.get("bowlers", []) or bowler not in bowler_names):
+        return
+    row = pair_rows(database, identity, batter, bowler).get(phase)
+    if not row:
+        return
+    st.subheader("Selected head-to-head evidence")
+    st.table([{
+        "Matchup": f"{names[batter]} vs {bowler_names[bowler]}", "Phase": PHASES[phase],
+        "Runs": row["runs"], "Balls faced": row["balls"], "Credited dismissals": row["dismissals"],
+        "Matches with balls faced": row["matches"], "Seasons with balls faced": row["seasons"],
+    }])
+    st.caption(f"{PAIR_HISTORY} Descriptive only; not included in the HTML download.")
+    st.button("Remove head-to-head evidence", on_click=clear_pair_evidence)
+
+
+def match_plan_view(database, identity, cutoff, names, bowler_names):
     st.header("Match Plan")
     first, last = st.session_state["seasons"]
     team = st.session_state["opposition"]
     st.html(f'<section class="mr-brief" aria-label="Opposition briefing"><h2>{escape(team)}</h2>'
             f'<p>Historical seasons: {first}–{last} &nbsp; | &nbsp; Data cutoff: {escape(cutoff)}</p></section>')
+    show_pair_evidence(database, identity, names, bowler_names)
     batters, results = selected_matchups(database, identity, names)
     if not batters:
         return
@@ -432,14 +558,16 @@ def main():
         # Keep the planning controls mounted on every route so Streamlit does not
         # clear the selected opposition, batters or years when changing views.
         if view == "Match Setup":
-            setup_view(names, suggestions, cutoff)
+            setup_view(database, cache_identity, names, suggestions, cutoff)
         else:
             with st.sidebar.expander("Edit setup"):
-                setup_view(names, suggestions, cutoff, compact=True)
+                bowler_names = setup_view(database, cache_identity, names, suggestions, cutoff, compact=True)
             if view == "Batter Analysis":
                 analysis_view(database, cache_identity, names)
+            elif view == "Head-to-Head":
+                head_to_head_view(database, cache_identity, names, bowler_names)
             elif view == "Match Plan":
-                match_plan_view(database, cache_identity, cutoff, names)
+                match_plan_view(database, cache_identity, cutoff, names, bowler_names)
             elif view == "Backtest Results":
                 backtest_view(report, identity)
             else:
