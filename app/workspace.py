@@ -7,8 +7,14 @@ from math import ceil
 import os
 from pathlib import Path
 import sqlite3
+import sys
 
 import streamlit as st
+
+# A file-based Streamlit launch can start with only app/ on the import path.
+PROJECT_ROOT = str(Path(__file__).resolve().parents[1])
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
 from app.branding import BRAND_CSS, brand
 from app.briefing import briefing, interval_assessment

@@ -3,7 +3,7 @@ An evidence-driven IPL opposition analysis tool that evaluates batter vs bowling
 
 ## Build the public development database
 
-For the runnable release, follow [Release and deployment](docs/RELEASE.md) instead of rebuilding. A fresh app checkout can use a verified local ZIP or the pinned GitHub Release asset once it is published. The initial public release and cloud deployment are pending approval.
+For the runnable release, follow [Release and deployment](docs/RELEASE.md) instead of rebuilding. A fresh app checkout can use a verified local ZIP or the pinned [public v1.0.0 GitHub Release asset](https://github.com/doozietam/matchup-room/releases/tag/v1.0.0). The owner verified the runnable release; hosted verification remains pending.
 
 From the repository root, use Python 3.11 or newer:
 

@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import subprocess
 import sys
 from types import ModuleType
 
@@ -15,6 +16,30 @@ from src.backtest import TEST_SEASONS, report_identity, summarize_fold
 
 
 ENTRYPOINT = Path(__file__).resolve().parents[1] / "app" / "workspace.py"
+
+
+def test_workspace_imports_from_isolated_file_entrypoint(tmp_path):
+    # Simulate Streamlit executing the file with its directory, not the repo
+    # root, on sys.path. -I ignores inherited PYTHONPATH and the current dir.
+    code = """
+import runpy
+import sys
+from pathlib import Path
+
+entrypoint = Path(sys.argv[1]).resolve()
+root = entrypoint.parents[1]
+assert root not in [Path(path).resolve() for path in sys.path]
+sys.path.insert(0, str(entrypoint.parent))
+workspace = runpy.run_path(str(entrypoint))
+assert callable(workspace["main"])
+assert Path(sys.modules["app.branding"].__file__).resolve().parent == entrypoint.parent
+assert Path(sys.modules["src.backtest"].__file__).resolve().parent == root / "src"
+"""
+    result = subprocess.run(
+        [sys.executable, "-I", "-B", "-c", code, str(ENTRYPOINT)],
+        cwd=tmp_path, capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 @pytest.mark.parametrize("cached_renderer", [False, True], ids=["normal", "older-renderer"])

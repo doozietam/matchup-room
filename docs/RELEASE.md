@@ -1,8 +1,8 @@
 # Matchup Room v1 — runnable release and deployment
 
-**Publication pending approval.** This release uses audited 2018–2024 IPL data and public bowling-style seed v1 only. It does not evaluate the 2025–2026 hold-out. The analytical freeze is [methodology v1](METHODOLOGY_FREEZE_V1.md), commit `0cf2f8431990e332b17f8e3c33b7b3598ce420a6`.
+**GitHub release published and owner-verified; hosted correction pending verification.** This release uses audited 2018–2024 IPL data and public bowling-style seed v1 only. It does not evaluate the 2025–2026 hold-out. The analytical freeze is [methodology v1](METHODOLOGY_FREEZE_V1.md), commit `0cf2f8431990e332b17f8e3c33b7b3598ce420a6`.
 
-## GitHub release draft
+## GitHub release
 
 - **Tag:** `v1.0.0`
 - **Title:** Matchup Room v1.0.0 — IPL Opposition Planning
@@ -54,13 +54,13 @@ The explicit ZIP is verified before use; an invalid one never falls back to a di
 - Windows Python 3.14.11 / Streamlit 1.58.0: `python -m pip check` found no broken requirements; `python -B -m pytest -q -p no:cacheprovider tests` returned **92 passed in 7.64s** in the isolated snapshot. Local browser smoke checks confirmed the matchup, backtest and HTML attachment. The fingerprint regression confirmed CRLF and LF source checkouts produce the same identity. The pinned remote fetch was tested with a simulated response; the actual public asset, native Linux runtime and signed-out hosted app remain unverified until publication.
 - **Attribution correction verification:** reinstalled the corrected ZIP into an empty cache and verified cache reuse. SQLite integrity returned `ok` and foreign-key checks found no violations. The five base tables matched the isolated build row for row; all seven archive checksums and 459 stored match hashes matched the audited JSON, and all 95 E011 summary rows agreed exactly. The unchanged public-seed and analytical method fingerprints were verified. On Windows, the full suite returned **93 passed in 9.17s** and `pip check` found no broken requirements.
 
-## Publish and verify (only after approval)
+## Public release verification and Cloud follow-up
 
 Merged-main preflight at `f2f8dc0`: the unchanged corrected ZIP installed into a fresh local cache, its report provenance matched, and all 95 summary rows matched the retained E011 report. Streamlit AppTest confirmed the published-candidate Gaikwad–Bumrah counts and backtest display. The full suite returned **96 passed in 9.56 seconds**; `pip check` found no broken requirements. This does not verify the public download, clean clone or signed-out hosted app.
 
-1. After approval, push the final release documentation and verify CI on the exact source to be tagged. In GitHub **Releases → Draft a new release**, create tag `v1.0.0` at the approved `main` commit containing merge `f2f8dc0` (not the earlier E016 data or loader checkpoint). Use the draft above, attach **only** the corrected ZIP, and include the notice/licence links and freeze commit. After publishing, verify that the tag-specific asset link works without signing in and that its SHA-256 matches. Do not use a moving `latest` URL or replace bytes under the same tag.
+1. **Published release:** The owner verified the public ZIP checksum and a fresh GitHub clone of [v1.0.0](https://github.com/doozietam/matchup-room/releases/tag/v1.0.0) at commit `f1fd509a31642d6b73891c16880462779c7af348`. Automatic bundle retrieval and local functional smoke tests passed, with **96 tests passed in 10.62 seconds** and no broken requirements. Do not move the tag or replace its published asset.
 2. **Clean-clone gate and fallback:** in a new directory, clone `v1.0.0` from GitHub. Use a fresh venv and a fresh cache path. Ensure no private research, source archives, databases or reports are present. Run the README dependency and test checks. Start without `MATCHUP_ROOM_BUNDLE` or local DB overrides to exercise the actual public URL. Verify the known results below; stop and restart using the same cache. Separately run the downloaded ZIP instructions above with a second fresh cache to verify the runnable fallback. Record OS, Python version, tag/commit, checksum and observed results. Verify on Linux as well as Windows before claiming both platforms are tested.
-3. **Cloud gate:** in [Streamlit Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy), create the app for `doozietam/matchup-room`, approved branch `main`, entry point `app/workspace.py`; explicitly select Python **3.14** in Advanced settings. No app secrets are required. Make sure the hosted source contains the same release manifest. Use a signed-out/private browser to open the public URL and perform the checks below; capture the tested URL and revision. If Cloud is unreliable, use the verified runnable release rather than dropping any checksum or provenance checks.
+3. **Cloud gate (after approval):** Keep the existing [Streamlit Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) deployment on `doozietam/matchup-room`, branch `main`, entry point `app/workspace.py`, Python **3.14**. Once the E019 correction is approved and pushed to `main`, allow the host to pick up the revision or reboot it if necessary. No secrets or bundle overrides are required. Verify the checks below in a signed-out browser and record the public URL and revision. If Cloud remains unreliable, use the verified runnable release without dropping any checksum or provenance checks.
 
 ### Acceptance checks
 
@@ -69,3 +69,9 @@ Merged-main preflight at `f2f8dc0`: the unchanged corrected ZIP installed into a
 - With Chennai Super Kings batting and Mumbai Indians bowling, check **RD Gaikwad vs JJ Bumrah** in Head-to-Head: **6 off 5**, **4 off 4**, and **19 off 8** in Powerplay, Middle and Death. Pin one phase on screen; the HTML download must still omit the direct-pair row.
 - Backtest Results shows **65.89%** High+Medium, **63.27%** High, **67.50%** Medium.
 - Match Plan serves an HTML attachment that opens offline and contains the selected batter and data attribution. Confirm a second launch reuses the verified cache without re-downloading or rebuilding.
+
+### E019 startup correction
+
+The host reported `ModuleNotFoundError: No module named 'app'` before the app opened the bundle. A module launch from the repository root usually exposes that directory to Python; a file-based runner can expose only the entrypoint directory. The entrypoint now derives the repository root from its own location before importing project modules. The published tag, asset and manifest are unchanged.
+
+An isolated local launch with the pinned bundle reached Match Setup, Head-to-Head and Backtest Results. The ASGI response-order error also appeared locally in the framework's file-response stack, but the checked page, health, JavaScript and CSS requests returned HTTP 200 and the inspected views worked. The host-specific effect remains unverified; no dependency changes were made.
