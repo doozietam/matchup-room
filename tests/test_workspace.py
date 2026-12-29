@@ -229,17 +229,17 @@ def test_edits_update_grid_and_exact_download_without_stale_cache(workspace, mon
     assert "40 balls faced" in matchup_grid_html(ui)
     ui.radio[0].set_value("Match Plan").run()
     assert "First Batter" in downloads[-1] and "2018–2024" in downloads[-1]
-    assert "Benchmarked balls:</dt><dd>40" in downloads[-1] and "Distinct matches:</dt><dd>12" in downloads[-1]
+    assert "40 benchmarked balls · 12 distinct matches" in downloads[-1]
 
     ui.multiselect(key="batters").set_value(["b"]).run()
     assert "Second Batter" in downloads[-1] and "First Batter" not in downloads[-1]
-    assert "Benchmarked balls:</dt><dd>50" in downloads[-1]
+    assert "50 benchmarked balls" in downloads[-1] and "12 distinct matches" in downloads[-1]
     ui.slider(key="seasons").set_value((2022, 2024)).run()
-    assert "2022–2024" in downloads[-1] and "Benchmarked balls:</dt><dd>54" in downloads[-1]
+    assert "2022–2024" in downloads[-1] and "54 benchmarked balls" in downloads[-1]
     ui.radio[0].set_value("Batter Analysis").run()
     assert "54 balls faced" in matchup_grid_html(ui)
     ui.radio[0].set_value("Match Plan").run()
-    assert "Benchmarked balls:</dt><dd>54" in downloads[-1]
+    assert "54 benchmarked balls" in downloads[-1] and "12 distinct matches" in downloads[-1]
     assert not ui.exception
     assert calls == [("a", 2018, 2024), ("b", 2018, 2024), ("b", 2022, 2024)]
 
@@ -344,19 +344,42 @@ def test_download_html_escapes_names_and_omits_low_trust_candidates():
     }, cutoff="2024-05-26", seasons=(2018, 2024))
     assert html.startswith("<!doctype html>")
     assert "<script>" not in html and "&lt;script&gt;" in html and "&lt;test&gt;" in html
-    assert "Middle / Pace" in html and "Additional review candidates omitted: 1" in html
+    assert "Middle · Pace" in html and "Additional review candidates omitted: 1" in html
     assert "Example trust reason." in html
-    assert "Death / Spin" not in html and "Powerplay / Pace" not in html
-    assert "O&#x27;Name &lt;test&gt;<span class='trust high'>High trust" in html
-    assert "Diagnostic Only<span class='trust limited'>Insufficient evidence" in html
-    assert "No Data<span class='trust limited'>Insufficient evidence" in html
-    assert "Mixed Without Candidate<span class='trust neutral'>No clear signal" in html
-    assert "No clear signal:</dt><dd>1</dd></div><div><dt>Insufficient evidence:</dt><dd>5" in html
-    assert "Other review candidates omitted:</dt><dd>1" in html
-    assert "Cricket opposition intelligence" in html and "90% raw-gap interval" in html
-    assert "Medium Candidate<span class='trust medium'>Medium trust" in html and "Middle / Spin" in html
-    assert "<b>1</b> High priority" in html and "<b>1</b> Medium priority" in html and "<b>3</b> without priority" in html
-    assert "@page {size:A4" in html and "High did not outperform Medium" in html
+    assert "Death · Spin" not in html and "Powerplay · Pace" not in html
+    assert "<article class='priority-card high'>" in html and "O&#x27;Name &lt;test&gt;" in html
+    assert "<span class='trust high'>High trust</span>" in html
+    assert "· Insufficient evidence</small>" in html
+    assert "<small>· No clear signal</small>" in html
+    other_table = html.split("<h2>Batters without a priority finding</h2>")[1]
+    assert "Mixed Without Candidate" in other_table and "<td class='num'>1</td><td class='num'>5</td>" in other_table
+    assert "90 benchmarked balls · 15 distinct matches · 3 of 3 qualifying seasons below league" in html
+    assert "<b>90% raw-gap interval:</b> Entirely below zero (-40.00 to -4.00)" in html
+    assert "Other slices: 1 no clear signal · 3 insufficient evidence · 1 additional review candidates omitted." in html
+    assert "Cricket opposition intelligence" not in html
+    assert "Medium trust" in html and "Middle · Spin" in html
+    assert "1</b><span>High priority" in html and "1</b><span>Medium priority" in html and "3</b><span>Without priority" in html
+    assert "26 May 2024" in html and "@page { size: A4" in html and "High did not outperform Medium" in html
+    assert "Cricsheet</a> (ODC-BY 1.0)" in html and "dated Wikipedia revisions" in html
+
+
+def test_opposition_brief_has_official_theme_palettes_and_ink_friendly_print():
+    from pathlib import Path
+
+    css = Path(data.ROOT, "app", "print_brief.css").read_text(encoding="utf-8")
+    for colour in (
+        "#0C0D20", "#14172E", "#2B3056", "#EEEEFE", "#A5ADD1", "#9A87FF", "#43CDE4",
+        "#F4F5FC", "#FFFFFF", "#DDE1F1", "#171A35", "#57617A", "#6C4DE7", "#087F98",
+    ):
+        assert colour in css
+    assert "@media (prefers-color-scheme: dark)" in css
+    assert "@media print" in css
+    print_css = css.split("@media print", 1)[1]
+    assert "--brief-background: #FFFFFF" in print_css
+    assert "--brief-text: #111111" in print_css
+    assert "--brief-high-bg: #FFFFFF" in print_css
+    assert "--brief-medium-bg: #FFFFFF" in print_css
+    assert "display: none" not in print_css and "visibility: hidden" not in print_css
 
 
 def test_home_navigation_and_illustrative_calculator(workspace):
@@ -424,7 +447,7 @@ def test_dense_and_short_briefs_account_for_every_saved_phase():
     short = direct_summary([row] * 3, 5)
     assert "2 of 3; omitted: 1" in short and short.count("A &lt; B") == 2
     dense = direct_summary([row] * 3, 6)
-    assert "0 of 3; omitted: 3" in dense and "Death" not in dense
+    assert "1 of 3; omitted: 2" in dense and dense.count("A &lt; B") == 1 and "Death" in dense
 
 
 def test_transparency_and_learning_sections(workspace):
