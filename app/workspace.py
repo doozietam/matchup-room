@@ -22,17 +22,21 @@ from app.data import (
     HEAD_TO_HEAD_SQL, PHASES, STYLES, batter_matchups, head_to_head, load_bowling_setup,
     load_coverage, load_setup, read_backtest, workspace_cache_identity,
 )
+from app.home import home_view
+from app.metrics_explained import metrics_view, trust_explainer
+from app.saved_evidence import add_phases, groups, reconcile
 from app.match_plan import render_match_plan
-from app.presentation import bar_chart, labelled_fields, metric_cards, trust_badge
+from app.presentation import learning_cards, phase_flow, bar_chart, labelled_fields, metric_cards, trust_badge
 from src.backtest import REPORT_PATH, report_identity
-from src.release_bundle import CACHE, install_bundle
+from src.release_bundle import CACHE, MANIFEST, read_manifest, install_bundle
 from src.matchup_metrics import ROOT
 
 
-VIEWS = ("Match Setup", "Batter Analysis", "Head-to-Head", "Match Plan", "Backtest Results", "Method & Data")
+VIEWS = ("Home", "Match Setup", "Batter Analysis", "Head-to-Head", "Match Plan", "Backtest Results", "Method & Data", "Metrics Explained")
 BUILD = "python -m src.ingest_development"
 REBUILD = "python -m src.backtest --output"
-DEVELOPMENT = "IPL 2018–2024 development data · Public seed v1 · 2025–2026 hold-out evaluation pending."
+VALIDATION_NOTICE = "2025–2026 reserved for independent validation."
+DEVELOPMENT = f"IPL 2018–2024 development data · Public seed v1 · {VALIDATION_NOTICE}"
 REVIEW = "High and Medium are candidates for tactical review, not guaranteed weaknesses or proven tactics."
 BACKTEST_LIMIT = "High did not outperform Medium in the verified E011 development backtest."
 PAIR_HISTORY = ("Teams suggest players, not filters: this includes eligible IPL encounters in the selected seasons "
@@ -84,16 +88,10 @@ def reset_batters(suggestions):
     if st.session_state.get("bowling_team") == st.session_state["opposition"]:
         st.session_state["bowling_team"] = None
         st.session_state["bowlers"] = []
-    clear_pair_evidence()
-
-
-def clear_pair_evidence():
-    st.session_state.pop("plan_pair", None)
 
 
 def reset_bowlers():
     st.session_state.pop("bowlers", None)
-    clear_pair_evidence()
 
 
 def batter_labeler(names):
@@ -109,18 +107,17 @@ def batter_labeler(names):
 def setup_view(database, identity, names, suggestions, cutoff, *, compact=False):
     if not compact:
         st.header("Match Setup")
-    with st.container(border=not compact):
+    layout = (st, st) if compact else st.columns(2)
+    with layout[0].container(border=not compact):
         st.selectbox("Opposition", list(suggestions), key="opposition",
                      on_change=reset_batters, args=(suggestions,))
         team = st.session_state["opposition"]
         st.caption(f"Suggested from {suggestions[team]['season']} batting appearances for {team}. "
                    "This is a historical shortlist, not a confirmed current squad.")
-    with st.container(border=not compact):
         st.multiselect("Selected batters", sorted(names, key=lambda key: (names[key], key)),
-                       key="batters", format_func=batter_labeler(names), max_selections=11,
-                       on_change=clear_pair_evidence)
+                       key="batters", format_func=batter_labeler(names), max_selections=11)
     bowler_names = {}
-    with st.container(border=not compact):
+    with layout[1].container(border=not compact):
         bowling_team = st.selectbox("Own bowling team", [name for name in suggestions if name != team],
                                     index=None, key="bowling_team",
                                     on_change=reset_bowlers)
@@ -135,15 +132,19 @@ def setup_view(database, identity, names, suggestions, cutoff, *, compact=False)
             else:
                 st.caption("No recorded bowling suggestions for this team. Edit the historical shortlist manually.")
             st.multiselect("Selected bowlers", sorted(bowler_names, key=lambda key: (bowler_names[key], key)),
-                           key="bowlers", format_func=batter_labeler(bowler_names), max_selections=11,
-                           on_change=clear_pair_evidence)
+                           key="bowlers", format_func=batter_labeler(bowler_names), max_selections=11)
     with st.container(border=not compact):
-        st.slider("Analysis seasons", 2018, 2024, key="seasons", on_change=clear_pair_evidence)
+        st.slider("Analysis seasons", 2018, 2024, key="seasons")
         st.caption("Includes each batter's full eligible IPL history in these seasons, not just matches for or against the opposition.")
     if not compact:
         first, last = st.session_state["seasons"]
         metric_cards([("Selected batters", len(st.session_state["batters"]), "Editable shortlist"),
                       ("Analysis seasons", f"{first}–{last}", "Inclusive"), ("Data cutoff", cutoff, "Development data")])
+    saved = st.session_state.setdefault("saved_pairs", [])
+    valid = reconcile(saved, st.session_state["batters"], st.session_state.get("bowlers", []) if bowling_team else [], st.session_state["seasons"])
+    if len(valid) != len(saved):
+        st.session_state["saved_pairs"] = valid
+        st.session_state["removal_notice"] = f"{len(saved) - len(valid)} saved pair-phase rows removed: player no longer shortlisted or analysis period changed."
     return bowler_names
 
 
@@ -170,8 +171,8 @@ def show_matchup_details(row):
         batter, league = row["strike_rate"], row["benchmark_strike_rate"]
         maximum = max(50, ceil(max(batter, league) / 50) * 50)
         bar_chart("Strike rate versus league benchmark",
-                  [("Batter", batter, number(batter, 2), "", "#15634D"),
-                   ("League benchmark", league, number(league, 2), "", "#223D56")],
+                  [("Batter", batter, number(batter, 2), "", "var(--violet)"),
+                   ("League benchmark", league, number(league, 2), "", "var(--cyan)")],
                   maximum=maximum, axis="Runs per 100 balls",
                   ticks=["0", number(maximum / 2), number(maximum)])
         st.caption("Batter strike rate uses all eligible balls in this slice. The league benchmark and "
@@ -181,34 +182,36 @@ def show_matchup_details(row):
         st.html(trust_badge(trust["label"]))
         for reason in trust["reasons"]:
             st.write(reason)
-    metric_cards([("Benchmarked balls", number(trust["balls"]), "Sample used for trust"),
-                  ("Distinct matches", number(trust["matches"]), "With benchmarked balls"),
-                  ("Seasonal consistency", f'{trust["negative_qualifying_seasons"]} of {trust["qualifying_seasons"]}',
-                   "Qualifying seasons below league")])
+    st.subheader("Batting performance")
+    metric_cards([
+        ("Runs", number(row["runs"]), "Off the bat"),
+        ("Balls faced", number(row["balls"]), "Excludes wides"),
+        ("Matches", number(row["matches"]), "With balls faced"),
+        ("Seasons", number(row["seasons"]), "With balls faced"),
+        ("Batter dot %", number(row["batter_dot_pct"], 1), "Percent of balls faced"),
+        ("Boundary %", number(row["boundary_pct"], 1), "Percent of balls faced"),
+        ("Credited dismissals", number(row["dismissals"]), "Bowler-attributed"),
+    ])
+    st.subheader("Evidence and reliability")
     interval = trust["interval"]
     interval_text = "N/A" if interval is None else " to ".join(number(end, 2, signed=True) for end in interval)
-    metrics = [
-        ("Raw gap", number(trust["raw_gap"], 2, signed=True)),
-        ("90% raw-gap interval", interval_text),
-        ("Runs / balls faced", f"{number(row['runs'])} / {number(row['balls'])}"),
-        ("Distinct matches / seasons", f"{number(row['matches'])} / {number(row['seasons'])}"),
-        ("Benchmarked balls / matches", f"{number(trust['balls'])} / {number(trust['matches'])}"),
-        ("Qualifying seasons / below league",
-         f"{number(trust['qualifying_seasons'])} / {number(trust['negative_qualifying_seasons'])}"),
-        ("Balls without a benchmark", number(row["balls_without_benchmark"])),
-        ("Batter dots / boundaries", f"{number(row['batter_dot_pct'], 1)}% / {number(row['boundary_pct'], 1)}%"
-         if row["balls"] else "N/A"),
-        ("Bowler-credited dismissals", number(row["dismissals"])),
-        ("Personal SR (other style)", number(row["personal_strike_rate"], 2)),
-        ("Personal comparator balls / seasons",
-         f"{number(row['personal_balls'])} / {number(row['personal_seasons'])}"),
-    ]
-    st.markdown("**Detailed statistics**")
-    st.table([{"Metric": metric, "Value": value} for metric, value in metrics])
+    metric_cards([
+        ("Raw gap", number(trust["raw_gap"], 2, signed=True), "Runs per 100 balls"),
+        ("90% raw-gap interval", interval_text, "Fixed season benchmarks"),
+        ("Benchmarked balls", number(trust["balls"]), "Used for trust"),
+        ("Distinct matches", number(trust["matches"]), "With benchmarked balls"),
+        ("Seasons below league", f'{trust["negative_qualifying_seasons"]} of {trust["qualifying_seasons"]}', "Qualifying seasons only"),
+        ("Balls without a benchmark", number(row["balls_without_benchmark"]), "Excluded from the gap"),
+    ])
     if trust["interval_reason"]:
         st.caption(trust["interval_reason"])
-    st.caption("The interval resamples whole matches with fixed league benchmarks; it is not "
-               "a probability of tactical success. Personal context is not a trust rule.")
+    st.caption("The interval resamples whole matches with fixed league benchmarks; it is not a probability of tactical success.")
+    other = "Spin" if row["style"] == "pace" else "Pace"
+    st.subheader(f"Personal comparison · {other}")
+    metric_cards([("Strike rate", number(row["personal_strike_rate"], 2), "Other known bowling type"),
+                  ("Comparator balls", number(row["personal_balls"]), "Same phase"),
+                  ("Comparator seasons", number(row["personal_seasons"]), "Overlapping seasons")])
+    st.caption("Personal context is not a trust rule.")
 
 
 def matchup_grid(batters, indexed, cells):
@@ -273,19 +276,17 @@ def head_to_head_view(database, identity, names, bowler_names):
         st.info("Choose two historical teams and add batters and bowlers in Match Setup.")
         return
 
-    saved = st.session_state.get("plan_pair")
-    default_batter = batters.index(saved[0]) if saved and saved[0] in batters else 0
     left, right = st.columns(2)
-    batter = left.selectbox("Head-to-head batter", batters, index=default_batter, key="pair_batter",
-                            format_func=batter_labeler(names), on_change=clear_pair_evidence)
+    batter = left.selectbox("Head-to-head batter", batters, key="pair_batter",
+                            format_func=batter_labeler(names))
     opponents = [bowler for bowler in bowlers if bowler != batter]
     if not opponents:
         st.info("Choose a different bowler; a player cannot face themselves.")
         return
-    default_bowler = opponents.index(saved[1]) if saved and saved[1] in opponents else 0
-    bowler = right.selectbox("Head-to-head bowler", opponents, index=default_bowler, key="pair_bowler",
-                             format_func=batter_labeler(bowler_names), on_change=clear_pair_evidence)
+    bowler = right.selectbox("Head-to-head bowler", opponents, key="pair_bowler",
+                             format_func=batter_labeler(bowler_names))
     first, last = st.session_state["seasons"]
+    st.subheader(f"{names[batter]} vs {bowler_names[bowler]}")
     st.caption(f"{first}–{last} · Bowler style is not required for a direct matchup.")
     rows = pair_rows(database, identity, batter, bowler)
     table = []
@@ -305,33 +306,56 @@ def head_to_head_view(database, identity, names, bowler_names):
                "but a credited dismissal can still count. Scroll the table for all columns.")
     if rows:
         eligible_phases = [phase for phase in PHASES if phase in rows]
-        index = eligible_phases.index(saved[2]) if saved and saved[2] in eligible_phases else 0
-        phase = st.selectbox("Evidence phase", eligible_phases, index=index, format_func=PHASES.get,
-                             key="pair_phase", on_change=clear_pair_evidence)
-        if st.button("Add to on-screen Match Plan"):
-            st.session_state["plan_pair"] = (batter, bowler, phase, st.session_state["seasons"])
-            st.success(f"{PHASES[phase]} evidence added to the on-screen Match Plan only.")
+        phases = st.multiselect("Evidence phases", eligible_phases, default=eligible_phases[:1],
+                                format_func=PHASES.get, key=f"save_phases:{batter}:{bowler}:{first}:{last}")
+        if st.button("Save selected phases", disabled=not phases):
+            saved = st.session_state["saved_pairs"]
+            updated = add_phases(saved, batter, bowler, phases, (first, last))
+            st.session_state["saved_pairs"] = updated
+            added = len(updated) - len(saved)
+            st.success(f"{added} new pair-phase rows saved; {len(phases) - added} already saved.")
+
+
+def remove_saved(keys):
+    st.session_state["saved_pairs"] = [item for item in st.session_state["saved_pairs"] if item not in keys]
 
 
 def show_pair_evidence(database, identity, names, bowler_names):
-    saved = st.session_state.get("plan_pair")
+    saved = st.session_state["saved_pairs"]
+    export_rows = []
     if not saved:
-        return
-    batter, bowler, phase, seasons = saved
-    if (seasons != st.session_state["seasons"] or batter not in st.session_state["batters"]
-            or bowler not in st.session_state.get("bowlers", []) or bowler not in bowler_names):
-        return
-    row = pair_rows(database, identity, batter, bowler).get(phase)
-    if not row:
-        return
+        return export_rows
     st.subheader("Selected head-to-head evidence")
-    st.table([{
-        "Matchup": f"{names[batter]} vs {bowler_names[bowler]}", "Phase": PHASES[phase],
-        "Runs": row["runs"], "Balls faced": row["balls"], "Credited dismissals": row["dismissals"],
-        "Matches with balls faced": row["matches"], "Seasons with balls faced": row["seasons"],
-    }])
-    st.caption(f"{PAIR_HISTORY} Descriptive only; not included in the HTML download.")
-    st.button("Remove head-to-head evidence", on_click=clear_pair_evidence)
+    st.caption(f"{PAIR_HISTORY} Descriptive only; not a trust rating or recommendation.")
+    st.caption("The one-page brief includes up to two saved rows for shortlists of five or fewer batters; other saved rows are counted as omitted.")
+    for (batter, bowler, period), phases in groups(saved).items():
+        pair = f"{names[batter]} vs {bowler_names[bowler]}"
+        values = pair_rows(database, identity, batter, bowler)
+        with st.container(border=True):
+            st.markdown(f"**{escape(pair)}** · {period[0]}–{period[1]}")
+            rows = []
+            for phase in phases:
+                row = values[phase]
+                rows.append({"Matchup": pair, "Phase": PHASES[phase], "Runs": row["runs"],
+                             "Balls faced": row["balls"], "Credited dismissals": row["dismissals"],
+                             "Matches with balls faced": row["matches"], "Seasons with balls faced": row["seasons"]})
+            for item in rows:
+                st.html('<div class="mr-phase"><strong>' + escape(item["Phase"]) + "</strong>"
+                        + labelled_fields([(key, value) for key, value in item.items() if key not in {"Phase", "Matchup"}]) + "</div>")
+            export_rows.extend(rows)
+            controls = st.container(horizontal=True)
+            keys = [(batter, bowler, phase, period) for phase in phases]
+            for key in keys:
+                controls.button(f"Remove {PHASES[key[2]]}", key=f"rm:{key}", on_click=remove_saved, args=([key],))
+            controls.button("Remove pair", key=f"rm:{batter}:{bowler}", on_click=remove_saved, args=(keys,))
+    if st.checkbox("Confirm clear all saved comparisons", key="confirm_clear"):
+        st.button("Clear all saved comparisons", on_click=clear_all_saved)
+    return export_rows
+
+
+def clear_all_saved():
+    st.session_state["saved_pairs"] = []
+    st.session_state["confirm_clear"] = False
 
 
 def match_plan_view(database, identity, cutoff, names, bowler_names):
@@ -340,7 +364,7 @@ def match_plan_view(database, identity, cutoff, names, bowler_names):
     team = st.session_state["opposition"]
     st.html(f'<section class="mr-brief" aria-label="Opposition briefing"><h2>{escape(team)}</h2>'
             f'<p>Historical seasons: {first}–{last} &nbsp; | &nbsp; Data cutoff: {escape(cutoff)}</p></section>')
-    show_pair_evidence(database, identity, names, bowler_names)
+    direct_rows = show_pair_evidence(database, identity, names, bowler_names)
     batters, results = selected_matchups(database, identity, names)
     if not batters:
         return
@@ -370,7 +394,7 @@ def match_plan_view(database, identity, cutoff, names, bowler_names):
     omitted = sum(slice_counts["Other review candidates omitted"] for *_, slice_counts in findings)
     if omitted:
         st.caption(f"Additional review candidates omitted: {omitted}. See Batter Analysis for all six slices per batter.")
-    html = render_match_plan(team, batters, results, cutoff=cutoff, seasons=(first, last))
+    html = render_match_plan(team, batters, results, cutoff=cutoff, seasons=(first, last), direct_rows=direct_rows)
     st.download_button("Download one-page HTML", html, file_name="matchup-room-plan.html",
                        mime="text/html", type="primary", on_click="ignore")
     st.caption("Open the file in your browser and print or save to PDF. A4 layout.")
@@ -414,7 +438,7 @@ def show_persistence_comparison(rows):
             label += " (diagnostic)"
         bars.append((label, row["persistence_rate"], percent(row["persistence_rate"]),
                      f'{row["persistent"]:,} persistent of {row["tested"]:,} tested',
-                     "#778391" if group == "Low" else "#15634D" if row["method"] == "shrunk_gap" else "#223D56"))
+                     "var(--muted)" if group == "Low" else "var(--violet)" if row["method"] == "shrunk_gap" else "var(--cyan)"))
     if not bars:
         st.caption("No persistence rates to chart; there are no tested observations in these rows.")
         return
@@ -479,34 +503,68 @@ def backtest_view(path, identity):
                "do not demonstrate a tactical effect.")
 
 
-def method_view(database, identity):
+def coverage_chart(coverage):
+    """Use a common 0–100% scale; an absent or empty denominator has no bar."""
+    indexed = {(r["season"], r["mode"]): r for r in coverage}
+    modes = (("retrospective", "Retrospective", "var(--violet)"), ("preseason", "Pre-season", "var(--cyan)"))
+
+    def share(season, mode):
+        row = indexed.get((season, mode))
+        if row and row["eligible_deliveries"]:
+            return 1 - row["unknown_deliveries"] / row["eligible_deliveries"]
+        return None
+
+    metric_cards([(label, percent(share(None, mode)), "Overall classified share") for mode, label, _ in modes])
+    seasons = []
+    for season in range(2018, 2025):
+        bars = []
+        for mode, label, colour in modes:
+            value = share(season, mode)
+            track = "" if value is None else (
+                f'<div class="mr-bar-track" aria-hidden="true"><span style="width:{100*value:.5f}%;'
+                f'background:{colour}"></span></div>')
+            bars.append(f'<div><div class="mr-bar-label">{label}<strong>{percent(value)}</strong></div>{track}</div>')
+        seasons.append(f'<div class="mr-coverage-year"><b>{season}</b>{"".join(bars)}</div>')
+    st.html('<figure class="mr-chart"><figcaption>Classified share by season · common scale 0–100%</figcaption>'
+            + "".join(seasons) + '</figure>')
+
+
+def method_view(database, identity, cutoff):
     st.header("Method & Data")
-    with st.container(border=True):
-        st.subheader("Eligibility and scoring")
-        st.markdown(
-            "Standard-length innings only; exclude no-results, super overs and shortened innings. "
-            "Wides are not balls faced; no-balls count. Unknown bowling styles stay in coverage, not matchups.\n\n"
-            "Strike rate is batter runs per 100 balls. Batter dots count no runs off the bat, even if the team "
-            "scored extras. Boundaries exclude non-boundary fours and sixes. Dismissals are credited to the bowler, "
-            "so run-outs are excluded. Standard phases: overs 1–6, 7–15 and 16–20."
-        )
-    with st.container(border=True):
-        st.subheader("League benchmark and personal context")
-        st.write(
-            "The league rate pools batter runs and balls in the same season, phase and style, then weights seasons "
-            "by the selected batter's balls. Personal context pools the other known style in overlapping seasons. "
-            "Shrinkage uses k = 60; flag threshold is −10."
-        )
-    with st.container(border=True):
-        st.subheader("Trust criteria and uncertainty")
-        st.write(
-            "Minimum: 30 balls, 10 matches and 2 seasons. High also requires 90 balls, three seasons with at least "
-            "10 balls each, at least two-thirds of qualifying seasons below league, and a 90% interval entirely "
-            "below zero. Medium is otherwise flagged with minimum evidence; Low is diagnostic. The interval uses "
-            "2,000 season-stratified match resamples and seed 42; benchmarks stay fixed."
-        )
     coverage = cached_coverage(database, identity)
+    totals = {r["mode"]: r for r in coverage if r["season"] is None}
+    total = totals.get("retrospective", {}).get("eligible_deliveries")
+    metric_cards([("Audited matches", sum(read_manifest(MANIFEST)["match_counts"].values()), "Pinned release"),
+                  ("Eligible deliveries", number(total), "Records before style exclusions"),
+                  ("Development period", "2018–2024", "Calendar year of match"),
+                  ("Data cutoff", cutoff, VALIDATION_NOTICE)])
+    st.subheader("Eligibility and scoring")
+    learning_cards([
+        ("Included", "Standard 20-over innings", "Ordinary early chases and all-outs stay in. The same rules apply to batters and the league."),
+        ("Excluded", "Reduced quotas, super overs and no-results", "Exclude abandoned games, overs outside 1–20, officially shortened innings and the first innings of 1136566, 1136592 and 1426298."),
+    ])
+    phase_flow(["Powerplay · overs 1–6", "Middle · overs 7–15", "Death · overs 16–20"])
+    st.write("Runs are off the bat. Balls faced exclude wides but include no-balls; legal bowling balls exclude both. "
+             "Batter dot and boundary percentages divide by balls faced. Dots have zero bat runs even with extras; "
+             "boundaries are genuine fours/sixes, not non-boundaries. Credit bowled, caught, caught and bowled, LBW, "
+             "stumped and hit wicket to the bowler; exclude run-outs and retirements. A wide stumping can count with zero balls. "
+             "Zero-ball rates are N/A. Count distinct matches and seasons with positive balls faced.")
+    st.subheader("Analytical pipeline")
+    phase_flow(["Cricsheet data", "Eligibility and scoring", "Bowling-style classification",
+                "Matchup metrics and benchmarks", "Shrinkage and trust assessment", "Development backtest"])
+    st.subheader("League benchmark and personal context")
+    learning_cards([
+        ("League benchmark", "Expected runs = Σ season balls × league SR / 100",
+         "Pool all batters including the target within season, phase, known style and mapping mode. Weight by the batter’s balls. "
+         "Only valid seasons enter actual runs, expected runs and balls: positive league balls and nonmissing runs; zero runs is valid."),
+        ("Personal comparison", "Other known bowling type in the same phase",
+         "Pool runs and balls across overlapping seasons with balls against both types. Show the sample or N/A. This describes the batter, not a flag or trust criterion."),
+    ])
+    st.subheader("Trust criteria and uncertainty")
+    trust_explainer()
     st.subheader("Bowling-style coverage")
+    st.caption("Classified share = (eligible records − Unknown records) / eligible records. Each mode describes the same deliveries; do not add the totals.")
+    coverage_chart(coverage)
     st.dataframe([{
         "Season": str(row["season"] or "Overall"), "Mapping": row["mode"],
         "Eligible deliveries": row["eligible_deliveries"],
@@ -519,8 +577,10 @@ def method_view(database, identity):
         st.write("Usual bowler style is not the actual delivery variation. Retrospective classifications are "
                  "for batter analysis; backtests use pre-season evidence only.")
         st.markdown("Match data: [Cricsheet](https://cricsheet.org/) ([ODC-BY 1.0](https://opendatacommons.org/licenses/by/1-0/)). "
-                    "Public seed v1 uses dated Wikipedia revisions with attribution. "
-                    "E009–E011 development method is frozen for V1; hold-out evaluation is pending.")
+                    "Public seed e008-public-v1 uses attributed dated Wikipedia revisions (CC BY-SA 4.0 where applicable). Unknown stays in coverage and direct encounters, not style-specific comparisons. "
+                    "[V1 methodology freeze](https://github.com/doozietam/matchup-room/blob/0cf2f8431990e332b17f8e3c33b7b3598ce420a6/docs/METHODOLOGY_FREEZE_V1.md). Historical folds use evidence dated strictly before the season. "
+                    f"{VALIDATION_NOTICE} These seasons have not yet been evaluated and remain excluded from development. "
+                    "Repeated observations and different test populations limit comparisons; persistence is not tactical effectiveness.")
 
 
 def main():
@@ -528,8 +588,9 @@ def main():
     st.html(Path(__file__).with_name("workspace.css"))
     st.html(f"<style>{BRAND_CSS}</style>")
     st.sidebar.html(brand())
-    view = st.sidebar.radio("Workspace", VIEWS)
-    st.html(brand(title=True))
+    view = st.sidebar.radio("Workspace", VIEWS, key="workspace_view")
+    if view != "Home":
+        st.html(brand(title=True))
     st.caption(DEVELOPMENT)
 
     database = Path(os.environ.get("MATCHUP_ROOM_DATABASE", ROOT / "data" / "development.sqlite"))
@@ -568,7 +629,11 @@ def main():
         else:
             with st.sidebar.expander("Edit setup"):
                 bowler_names = setup_view(database, cache_identity, names, suggestions, cutoff, compact=True)
-            if view == "Batter Analysis":
+            if view == "Home":
+                home_view(report, identity)
+            elif view == "Metrics Explained":
+                metrics_view()
+            elif view == "Batter Analysis":
                 analysis_view(database, cache_identity, names)
             elif view == "Head-to-Head":
                 head_to_head_view(database, cache_identity, names, bowler_names)
@@ -577,7 +642,9 @@ def main():
             elif view == "Backtest Results":
                 backtest_view(report, identity)
             else:
-                method_view(database, cache_identity)
+                method_view(database, cache_identity, cutoff)
+        if notice := st.session_state.pop("removal_notice", None):
+            st.info(notice)
     except (sqlite3.Error, OSError, ValueError):
         st.error("The development inputs could not be read or verified. Rebuild the database and "
                  "check that the committed public seed v1 is unchanged.")

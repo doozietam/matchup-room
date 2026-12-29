@@ -3,11 +3,11 @@
 BRAND_CSS = """
 .mr-brand { display:flex; align-items:center; gap:.7em; font-size:1.1rem; }
 .mr-brand-mark { display:grid; place-items:center; width:2.3em; height:2.3em; flex:none;
-                 border-radius:.42em; background:#15634d; border:1px solid #6fb696; }
-.mr-brand-pitch { position:relative; width:.8em; height:1.58em; border:1px solid #e6f4eb;
-                  border-radius:.12em; background:#246f55; }
+                 border-radius:.42em; background:#5849a7; border:1px solid #9A87FF; }
+.mr-brand-pitch { position:relative; width:.8em; height:1.58em; border:1px solid #EEEEFE;
+                  border-radius:.12em; background:#4a4591; }
 .mr-brand-pitch::before, .mr-brand-pitch::after { content:""; position:absolute; left:-.12em;
-                    right:-.12em; height:1px; background:#e6f4eb; }
+                    right:-.12em; height:1px; background:#EEEEFE; }
 .mr-brand-pitch::before { top:.29em; }
 .mr-brand-pitch::after { bottom:.29em; }
 .mr-brand-name { display:block; color:inherit; margin:0; padding:0; font-size:1.1em;

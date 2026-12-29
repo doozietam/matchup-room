@@ -93,7 +93,7 @@ def workspace(monkeypatch, tmp_path):
 def test_routes_keep_editable_selection_and_show_matchup_evidence(workspace):
     ui, _, _ = workspace
     assert not ui.exception
-    assert sum("Cricket opposition intelligence" in item.proto.body for item in ui.get("html")) == 2
+    assert sum("Cricket opposition intelligence" in item.proto.body for item in ui.get("html")) == 1
     assert any("historical shortlist" in caption.value for caption in ui.caption)
     assert ui.multiselect(key="batters").options == ["First Batter", "Second Batter"]
     ui.selectbox(key="opposition").select("Second Team").run()
@@ -108,7 +108,7 @@ def test_routes_keep_editable_selection_and_show_matchup_evidence(workspace):
         for style in ("Pace", "Spin"):
             assert f"{phase} <small>{style}</small>" in full_grid
     assert '<strong class="mr-cell-gap">-10.00</strong><span class="mr-cell-sample">40 balls faced</span>' in full_grid
-    assert "#FFEECF" in full_grid and "#EEF0F2" in full_grid
+    assert "#433526" in full_grid and "#2A2D42" in full_grid
     assert ">N/A</strong>" in full_grid and ">Unavailable</span>" in full_grid
     next(widget for widget in ui.selectbox if widget.label == "Grid phase").select("Death").run()
     filtered_grid = matchup_grid_html(ui)
@@ -178,12 +178,14 @@ def test_head_to_head_shortlists_evidence_and_cache(workspace, monkeypatch):
                                           "No eligible encounters"]
     assert table.loc[1, ["Strike rate", "Credited dismissals", "Matches with balls faced",
                           "Seasons with balls faced"]].tolist() == ["N/A", "1", "0", "0"]
+    next(button for button in ui.button if button.label == "Save selected phases").click().run()
     ui.selectbox(key="pair_bowler").select("y").run()
     assert calls[-1] == ("a", "y", 2018, 2024)
-    next(button for button in ui.button if button.label == "Add to on-screen Match Plan").click().run()
+    next(button for button in ui.button if button.label == "Save selected phases").click().run()
     ui.radio[0].set_value("Match Plan").run()
-    assert ui.table[0].value.iloc[0]["Matchup"] == "First Batter vs Second Bowler"
-    assert "Second Bowler" not in exports[-1]
+    assert all(any(pair in item.value for item in ui.markdown) for pair in ("First Batter vs First Bowler", "First Batter vs Second Bowler"))
+    assert len([item for item in ui.get("html") if 'class="mr-phase"' in item.proto.body]) == 2
+    assert "Second Bowler" in exports[-1] and "2 of 2; omitted: 0" in exports[-1]
     assert calls == [("a", "x", 2018, 2024), ("a", "y", 2018, 2024)]
     ui.slider(key="seasons").set_value((2022, 2024)).run()
     assert not any(block.value == "Selected head-to-head evidence" for block in ui.subheader)
@@ -355,3 +357,91 @@ def test_download_html_escapes_names_and_omits_low_trust_candidates():
     assert "Medium Candidate<span class='trust medium'>Medium trust" in html and "Middle / Spin" in html
     assert "<b>1</b> High priority" in html and "<b>1</b> Medium priority" in html and "<b>3</b> without priority" in html
     assert "@page {size:A4" in html and "High did not outperform Medium" in html
+
+
+def test_home_navigation_and_illustrative_calculator(workspace):
+    ui, _, _ = workspace
+    assert ui.radio(key="workspace_view").value == "Home"
+    def press(label):
+        next(button for button in ui.button if button.label == label).click().run()
+
+    press("Start with Match Setup")
+    assert ui.radio[0].value == "Match Setup"
+    ui.radio[0].set_value("Home").run()
+    press("See the backtest")
+    assert ui.radio[0].value == "Backtest Results"
+    ui.radio[0].set_value("Home").run()
+    press("Metrics Explained")
+    assert ui.metric[0].value == "-10.00"
+    ui.number_input[1].set_value(0).run()
+    assert ui.metric[0].value == "N/A"
+    ui.number_input[1].set_value(60).run()
+    assert ui.metric[0].value == "-15.00"
+    assert not ui.exception
+
+
+def test_saved_phase_management(workspace, monkeypatch):
+    ui, _, _ = workspace
+    monkeypatch.setattr(data, "load_bowling_setup", lambda _: (
+        {"x": "First Bowler"}, {"Second Team": {"season": 2024, "bowlers": ["x"]}},
+    ))
+    row = dict(runs=1, balls=1, matches=1, seasons=1, dismissals=0,
+               strike_rate=100, dot_pct=0, boundary_pct=0)
+    monkeypatch.setattr(data, "head_to_head", lambda *_: dict.fromkeys(data.PHASES, row))
+    ui.selectbox(key="bowling_team").select("Second Team").run()
+    ui.multiselect(key="batters").set_value(["a", "b"]).run()
+    ui.radio[0].set_value("Head-to-Head").run()
+    ui.multiselect(key="save_phases:a:x:2018:2024").set_value(list(data.PHASES)).run()
+
+    def press(label):
+        next(button for button in ui.button if button.label == label).click().run()
+
+    press("Save selected phases")
+    press("Save selected phases")
+    assert len(ui.session_state["saved_pairs"]) == 3
+    ui.selectbox(key="pair_batter").select("b").run()
+    press("Save selected phases")
+    ui.radio[0].set_value("Match Plan").run()
+    assert len(ui.session_state["saved_pairs"]) == 4
+    press("Remove Middle")
+    assert len(ui.session_state["saved_pairs"]) == 3
+    ui.multiselect(key="batters").set_value(["a"]).run()
+    assert len(ui.session_state["saved_pairs"]) == 2
+    assert any("1 saved pair-phase" in item.value for item in ui.info)
+    assert not any(button.label == "Clear all saved comparisons" for button in ui.button)
+    ui.checkbox(key="confirm_clear").check().run()
+    press("Clear all saved comparisons")
+    assert not ui.session_state["saved_pairs"]
+    assert not ui.exception
+
+
+def test_dense_and_short_briefs_account_for_every_saved_phase():
+    from app.match_plan import direct_summary
+
+    row = {"Matchup": "A < B", "Phase": "Death", "Runs": 1, "Balls faced": 2,
+           "Credited dismissals": 0, "Matches with balls faced": 1, "Seasons with balls faced": 1}
+    assert direct_summary([], 11) == ""
+    short = direct_summary([row] * 3, 5)
+    assert "2 of 3; omitted: 1" in short and short.count("A &lt; B") == 2
+    dense = direct_summary([row] * 3, 6)
+    assert "0 of 3; omitted: 3" in dense and "Death" not in dense
+
+
+def test_transparency_and_learning_sections(workspace):
+    ui, _, _ = workspace
+    ui.radio[0].set_value("Method & Data").run()
+    html = " ".join(item.proto.body for item in ui.get("html"))
+    for term in ("Eligible deliveries", "Powerplay", "Eligibility and scoring", "Shrinkage and trust assessment",
+                 "90% raw-gap interval", "Unavailable", "Medium", "Retrospective", "Pre-season"):
+        assert term in html
+    assert "75.00%" in html and "N/A" in html
+    ui.radio[0].set_value("Metrics Explained").run()
+    html = " ".join(item.proto.body for item in ui.get("html"))
+    for term in ("Batter dot percentage", "Boundary percentage", "Raw gap", "Shrunk gap",
+                 "5th percentile", "95th percentile", "Illustrative funnel", "3 / 10", "1 / 2"):
+        assert term in html
+    # Compare magnitudes but keep the sign visible; a rounded value must not set the flag.
+    ui.number_input[0].set_value(-29.999).run()
+    assert ui.metric[0].value == "-10.00"
+    assert any("Flag threshold not met" in cap.value for cap in ui.caption)
+    assert not ui.exception
