@@ -7,7 +7,23 @@ from app.briefing import briefing, interval_assessment
 from app.data import PHASES
 
 
-def render_match_plan(opposition, selections, matchup_results, *, cutoff, seasons):
+def direct_summary(rows, batter_count):
+    # Reserve the full page for the existing evidence on dense shortlists.
+    shown = rows[:2] if batter_count <= 5 else []
+    parts = []
+    for row in shown:
+        parts.append(f'<small><b>{escape(row["Matchup"])} · {escape(row["Phase"])}</b>: '
+                     f'{row["Runs"]} runs / {row["Balls faced"]} balls; {row["Credited dismissals"]} dismissals; '
+                     f'{row["Matches with balls faced"]} matches, {row["Seasons with balls faced"]} seasons '
+                     'with balls faced.</small>')
+    if not rows:
+        return ""
+    return ("<p><b>Direct encounters · descriptive only</b></p>" + "".join(parts)
+            + f"<small>Saved pair-phase rows shown: {len(shown)} of {len(rows)}; omitted: "
+              f"{len(rows) - len(shown)}. All teams in the selected period. Full detail on screen.</small>")
+
+
+def render_match_plan(opposition, selections, matchup_results, *, cutoff, seasons, direct_rows=()):
     """Use at most one supported/cautionary candidate per selected batter."""
     rows = []
     findings, counts = briefing(selections, matchup_results)
@@ -86,9 +102,10 @@ a {{color:#0a5740}}
 <p>Historical shortlist, not a confirmed lineup. One priority per batter; High and Medium are for review, not proven weaknesses.</p>
 <table><thead><tr><th scope="col">Batter and trust</th><th scope="col">Priority matchup, why it qualifies and other slices</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table>
+{direct_summary(direct_rows, len(selections))}
 <footer><p>See Batter Analysis for all six slices per batter.{escape(omission)} No clear signal is not proof of strength.</p>
-<p>SR = runs per 100 balls. Classified bowlers only; Unknown is excluded. Intervals use fixed league benchmarks.
-2025–2026 hold-out evaluation pending. High did not outperform Medium in the development backtest.</p>
+<p>SR = runs per 100 balls. Bowling-type findings exclude Unknown; direct encounters do not. Intervals use fixed league benchmarks.
+2025–2026 reserved for independent validation. High did not outperform Medium in the development backtest.</p>
 <p>Data: <a href="https://cricsheet.org/">Cricsheet</a> (ODC-BY 1.0).
 Bowling styles: public seed v1, dated Wikipedia revisions (CC BY-SA 4.0 where applicable).</p></footer>
 </main></html>

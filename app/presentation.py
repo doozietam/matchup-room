@@ -6,11 +6,11 @@ import streamlit as st
 
 
 TRUST_COLORS = {
-    "High": ("#DAEEE4", "#124735"),
-    "Medium": ("#FFEECF", "#674400"),
-    "Low": ("#EEF0F2", "#404B57"),
-    "No clear signal": ("#E8EFF6", "#243D57"),
-    "Unavailable": ("#EEF0F2", "#404B57"),
+    "High": ("#183B40", "#87ECEC"),
+    "Medium": ("#433526", "#FFDA98"),
+    "Low": ("#2A2D42", "#D2D5E9"),
+    "No clear signal": ("#282845", "#C9C6F4"),
+    "Unavailable": ("#2A2D42", "#D2D5E9"),
 }
 
 
@@ -49,3 +49,14 @@ def bar_chart(title, rows, *, maximum, axis, ticks):
     st.html(f'<figure class="mr-chart"><figcaption>{escape(title)}</figcaption>'
             f'{"".join(bars)}<div class="mr-axis" aria-hidden="true">{scale}</div>'
             f'<div class="mr-axis-title">{escape(axis)}</div></figure>')
+
+
+def learning_cards(items):
+    cards = [f"<article><h4>{escape(title)}</h4><code>{escape(formula)}</code><p>{escape(note)}</p></article>"
+             for title, formula, note in items]
+    st.html('<div class="mr-learn">' + "".join(cards) + "</div>")
+
+
+def phase_flow(labels):
+    steps = "".join(f"<li>{escape(label)}</li>" for label in labels)
+    st.html(f'<ol class="mr-pipeline">{steps}</ol>')

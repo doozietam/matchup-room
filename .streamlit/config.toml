@@ -1,18 +1,30 @@
 [theme]
-base = "light"
-primaryColor = "#15634D"
-backgroundColor = "#F6F8F7"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#14273C"
 font = "sans serif"
-borderColor = "#D9E2DE"
 showWidgetBorder = true
 
-[theme.sidebar]
-backgroundColor = "#14273C"
-secondaryBackgroundColor = "#223D56"
-textColor = "#F4F7F6"
-primaryColor = "#7DD3AC"
+[theme.light]
+primaryColor = "#6C4DE7"
+backgroundColor = "#F4F5FC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#171A35"
+borderColor = "#DDE1F1"
+
+[theme.dark]
+primaryColor = "#9A87FF"
+backgroundColor = "#0C0D20"
+secondaryBackgroundColor = "#14172E"
+textColor = "#EEEEFE"
+borderColor = "#2B3056"
+
+[theme.light.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F5FC"
+primaryColor = "#087F98"
+
+[theme.dark.sidebar]
+backgroundColor = "#14172E"
+secondaryBackgroundColor = "#0C0D20"
+primaryColor = "#43CDE4"
 
 [browser]
 gatherUsageStats = false
