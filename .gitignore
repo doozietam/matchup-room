@@ -49,3 +49,6 @@ Thumbs.db
 
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
+
+# Local submission archive
+matchup_room_submission.zip
