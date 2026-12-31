@@ -14,10 +14,7 @@ MANIFEST = ROOT / "docs/evidence-pack/generated_pack_manifest.csv"
 MAX_ARCHIVE_BYTES = 10 * 1024 * 1024
 
 # Exclude these files unless explicitly approved for inclusion.
-PRIVACY_FLAGS = {
-    "docs/evidence-pack/visual_artifacts/E005_learning_exercise_2.png"
-}
-
+PRIVACY_FLAGS = set()
 
 def sha256_file(path):
     digest = hashlib.sha256()

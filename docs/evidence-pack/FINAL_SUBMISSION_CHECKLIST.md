@@ -305,3 +305,27 @@ As of 31 December 2026:
 \- Official submission and organizer acceptance: NOT CONFIRMED.
 
 The current archive is a verified working candidate, not an approved or submitted competition package. Final publication requires owner approval of the evidence, privacy review, confirmation of organizer requirements, and an explicit submission receipt.
+
+## Live deployment
+
+- Platform: Streamlit Community Cloud
+- Application: Matchup Room
+- Public URL: https://matchup-room.streamlit.app/
+- Deployment status: Deployed (confirmed by project owner on 31 December 2026).
+- Hosted functionality: Requires a fresh browser check; local testing does not establish hosted verification.
+## Final archive correction — 31 December 2026
+
+This section supersedes earlier archive and E005 status statements in this checklist.
+
+- E005 disclosure: explicitly approved by the project owner.
+- E005 is included in the rebuilt archive.
+- Source manifest: 23 entries, all 23 verified, zero missing, zero mismatches.
+- Archive: 23 files, 1,496,772 bytes.
+- ZIP CRC: passed.
+- All 23 archive entries match their expected sizes and SHA-256 hashes.
+- Validator result: INTEGRITY PASSED.
+- The E005-specific privacy flag has been removed following owner approval. This does not constitute an exhaustive privacy audit of every other artifact.
+- The public Streamlit deployment is https://matchup-room.streamlit.app/
+
+The archive is an integrity-verified submission candidate. Official organizer acceptance and submission receipt are not claimed.
+
