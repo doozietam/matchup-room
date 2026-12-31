@@ -1,0 +1,9 @@
+conversation_alias,first_session_record_utc,first_session_record_ist,latest_turn_utc,latest_turn_ist,unique_turns,model_effort_turn_counts,source_aliases,metadata_only_source_files_in_inventory
+C001,2026-12-15T16:18:03.892Z,2026-12-15T21:48:03.892+05:30,2026-12-29T21:58:32.703Z,2026-12-30T03:28:32.703+05:30,84,gpt-6-luna/high: 1; gpt-6-luna/medium: 10; gpt-6.2-astra/high: 7; gpt-6.2-astra/medium: 5; gpt-6.2-sol/high: 18; gpt-6.2-sol/low: 13; gpt-6.2-sol/medium: 30,SRC025;SRC027;SRC028;SRC029;SRC030;SRC032;SRC033;SRC034,5
+C002,2026-12-16T17:33:09.070Z,2026-12-16T23:03:09.070+05:30,Not available,Not available,0,No turn context present,SRC003,5
+C003,2026-12-18T07:38:56.653Z,2026-12-18T13:08:56.653+05:30,Not available,Not available,0,No turn context present,SRC004,5
+C004,2026-12-18T13:30:14.031Z,2026-12-18T19:00:14.031+05:30,2026-12-18T14:02:50.882Z,2026-12-18T19:32:50.882+05:30,4,gpt-6.2-sol/medium: 4,SRC026,5
+C005,2026-12-20T14:13:19.932Z,2026-12-20T19:43:19.932+05:30,Not available,Not available,0,No turn context present,SRC005,5
+C006,2026-12-24T19:47:04.523Z,2026-12-25T01:17:04.523+05:30,Not available,Not available,0,No turn context present,SRC006,5
+C007,2026-12-27T00:34:22.835Z,2026-12-27T06:04:22.835+05:30,2026-12-27T00:34:24.189Z,2026-12-27T06:04:24.189+05:30,1,gpt-6.2-sol/medium: 1,SRC031,5
+C008,2026-12-30T12:28:17.174Z,2026-12-30T17:58:17.174+05:30,Not available,Not available,0,No turn context present,SRC007,5

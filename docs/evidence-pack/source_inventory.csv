@@ -1,0 +1,35 @@
+source_alias,source_type,redacted_label,bytes,sha256,inspection_status
+SRC001,Owner-created audit helper,aggregate_project_sessions.py,2583,54e585b9830d1f83bbc7998355cbdd3a7b84202fa230f2f1891d33954cb4c35d,Inspected statically; not executed
+SRC002,Host diagnostic archive,ah-logs-Matchup-Room-project-review-and-planning.zip,16202,a20c06d358f7e734498af0ed31997560e1171dac3ab3b988b4c28b8ac0fe279c,Archive member names only; nested host log content not inspected
+SRC003,Codex session record,archived session 2026-12-16 .jsonl.zst,18880,75c1d5b7487f517804ac21041fdbe67b02fd165544c3fe443d04c9d6f201a780,Decoded; metadata-only single-record stream
+SRC004,Codex session record,archived session 2026-12-18 .jsonl.zst,15885,52da8f2557ef233bd3b429852c60c92ae7e49cf26fdb1b17fc2e1db1b71c358c,Decoded; metadata-only single-record stream
+SRC005,Codex session record,archived session 2026-12-20 .jsonl.zst,15882,b027ca303eefc574fdf09ba60f6430aaeee8fe75333357cd2e5ba250232b76cb,Decoded; metadata-only single-record stream
+SRC006,Codex session record,archived session 2026-12-25 .jsonl,48344,e0e5db41aceba0805d16abf3e31cfbf4815aa8125f4a079feaef19058b1245dc,Parsed read-only; prompt/response text redacted in derivatives
+SRC007,Codex session record,archived session 2026-12-30 .jsonl,48033,d622dc132a23550c86be3a8e7551d9bd3630cdb48a32ab6da66ac1760719c7ae,Parsed read-only; prompt/response text redacted in derivatives
+SRC008,Chat/request export,project chat export JSON,8159391,4996205c4be7b9530c601a5fca0364078c4cf2e4732437f111d4b63b00da2958,Parsed 79 requests and telemetry fields; source unchanged
+SRC009,Owner-created audit helper,classify_exec_activity.py,2367,3dc19f4d1480eec6220a04d09ee13f61b270d050dcd32ab28d50bb8676b46916,Inspected statically; not executed
+SRC010,Derived metadata inventory,codex_tool_activity_summary.json,3744,84e8e3892f907b0969401519edc9f0b7079495bd17c465eadb3e42b087171b5c,Read as existing derived summary; not treated as complete source
+SRC011,Owner-created audit helper,compare_dec28.py,1015,793a22a865ea3b275bd82256f8dfa0c91a82ebefad751c40ece7d15f00c2c65b,Inspected statically; not executed
+SRC012,Derived metadata inventory,configuration_updates_detail.json,5969,12d290bb0f925191d832e2864d33268c4d5e51b9d3ac7f42bfbe79995b6f190b,Read as existing derived summary; not treated as complete source
+SRC013,Screenshot evidence,E001/E001_1.png,237052,4ef8d274b8dfebfd11527305e45ed9888de64216b2058e26555a178b4731ee59,Viewed; source image retained outside repository
+SRC014,Screenshot evidence,E001/E001_2.png,279695,d39286bc6d1cd38685f5a2238153275cd62ec08e5eb4c7eb22461ee1f9ae4d26,Viewed; source image retained outside repository
+SRC015,Screenshot evidence,E005/E005_1.png,181295,86b181d280fa57a37aea9c9900de63811219b8f8b64a0bec37621e4c143e3156,Viewed; source image retained outside repository
+SRC016,Screenshot evidence,E005/E005_2.png,35239,ee67769ba22ec9fd58a82539f502e691cf6fa86d1c99df9877b5c64d42fb5a79,Viewed; source image retained outside repository
+SRC017,Owner-created audit helper,extract_codex_activity.py,3630,abdc3ee87e7771f2a546a3f39003fe5e1e31ff9ffb8b87734bf9b42a7c85e881,Inspected statically; not executed
+SRC018,Owner-created audit helper,extract_config_updates.py,1575,f4b3208e37a7dced5f755e3fe3b872e184f3c011acd20bf5e9c187888da3ed86,Inspected statically; not executed
+SRC019,Owner-created audit helper,inspect_archives.py,1902,3aa3c63b813bc85c195f78d36d15684a9e3a3950d462f381f3f58f9573a7d57a,Inspected statically; not executed
+SRC020,Owner-created audit helper,inspect_dec15.py,1574,5724992d7a8759b5e35f73b3e021384dacefddf9e8e79ab6a4cc6f6ca7da8700,Inspected statically; not executed
+SRC021,Owner-created audit helper,inspect_dec30.py,1092,e141ec1f88005edcc030549ea66ed84483d9cb6c531d455ca6bb7055e5499bf0,Inspected statically; not executed
+SRC022,Owner-created audit helper,inspect_tool_schema.py,1768,d9c4c72de299b88798205943b56f3d5a2feca0da93217ef573631e948a07fd13,Inspected statically; not executed
+SRC023,Derived metadata inventory,project_model_effort.json,18616,ba24015dfeea749e038e9630802293a728501318a65e177c1a953400f5b5b0b2,Read as existing derived summary; not treated as complete source
+SRC024,Derived metadata inventory,project_session_inventory.json,3066,0337910be59b60f42ae9085532d846129a3aeaac4b5b53182439de7a329bb2a2,Read as existing derived summary; not treated as complete source
+SRC025,Codex session record,session 2026-12-15 .jsonl,11588142,bc79ab58f5f246328fa3538bac00cb7ab9c1bdca31a8d1492a1c864193401c35,Parsed read-only; prompt/response text redacted in derivatives
+SRC026,Codex session record,session 2026-12-18 .jsonl.zst,175358,ec6cb9f8602769ccf8c7d6515230d534239191c5f76b01341c1d748bbd0750aa,Decoded and parsed; 308 JSONL records
+SRC027,Codex session record,session 2026-12-24 .jsonl,4149488,27588be72afbaef0b4c54344943296b3c1067335be4f5ae8b1638cde185d6d00,Parsed read-only; prompt/response text redacted in derivatives
+SRC028,Codex session record,session 2026-12-25 .jsonl,237876,d7ac4183f5032dbe3d27e9a414c0bba5341a8ec7107d30da6aef6eac1cce949d,Parsed read-only; prompt/response text redacted in derivatives
+SRC029,Codex session record,session 2026-12-25 .jsonl,245048,09767c2df485f61ae1e0703dd96b405eefa06b05308b5beb69fef506764a134d,Parsed read-only; prompt/response text redacted in derivatives
+SRC030,Codex session record,session 2026-12-25 .jsonl,12170504,6057cef15127183d5a16b98e4291abb1aaab58b54cb6a123dca24b7b310f5e7c,Parsed read-only; prompt/response text redacted in derivatives
+SRC031,Codex session record,session 2026-12-27 .jsonl,327299,7ca6c766ab8cd494152770830f1999eedeadbfa483c1863d0fcd6585fee35992,Parsed read-only; prompt/response text redacted in derivatives
+SRC032,Codex session record,session 2026-12-27 .jsonl,2582775,6e2d81964f3bcaeadab8caa1d1c5c1caba2ffa496abdbf65ad827ad1a5db1b0a,Parsed read-only; prompt/response text redacted in derivatives
+SRC033,Codex session record,session 2026-12-28 .jsonl,77198675,6e7112c4c35c572b883ed029c75de0ddb8e0738888ada64df6afe4ab594e4b4f,Parsed read-only; prompt/response text redacted in derivatives
+SRC034,Codex session record,session 2026-12-28 .jsonl,76956829,9b2563ddee13d65bcdc20724c3bb6904d524c34d3afd1aac7b1ef45b750da1f4,Parsed read-only; prompt/response text redacted in derivatives
