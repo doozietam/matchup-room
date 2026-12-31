@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Match plan · Chennai Super Kings</title>
+<style>:root {
+  color-scheme: light dark;
+  --brief-background: #F4F5FC;
+  --brief-panel: #FFFFFF;
+  --brief-border: #DDE1F1;
+  --brief-text: #171A35;
+  --brief-secondary: #57617A;
+  --brief-violet: #6C4DE7;
+  --brief-cyan: #087F98;
+  --brief-header-text: #EEEEFE;
+  --brief-header-secondary: #A5ADD1;
+  --brief-summary-tint: #FFFFFF;
+  --brief-high: #6C4DE7;
+  --brief-high-bg: #F4F5FC;
+  --brief-medium: #087F98;
+  --brief-medium-bg: #F4F5FC;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brief-background: #0C0D20;
+    --brief-panel: #14172E;
+    --brief-border: #2B3056;
+    --brief-text: #EEEEFE;
+    --brief-secondary: #A5ADD1;
+    --brief-violet: #9A87FF;
+    --brief-cyan: #43CDE4;
+    --brief-header-text: #EEEEFE;
+    --brief-header-secondary: #A5ADD1;
+    --brief-summary-tint: #14172E;
+    --brief-high: #9A87FF;
+    --brief-high-bg: #0C0D20;
+    --brief-medium: #43CDE4;
+    --brief-medium-bg: #0C0D20;
+  }
+}
+
+@page { size: A4; margin: 6mm; }
+* { box-sizing: border-box; }
+body {
+  margin: auto;
+  max-width: 190mm;
+  padding: 6mm;
+  color: var(--brief-text);
+  background: var(--brief-background);
+  font: 9pt/1.24 Arial, Helvetica, sans-serif;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+header {
+  padding: 8pt 9pt 7pt;
+  color: var(--brief-header-text);
+  background: #14172E;
+  border: 1px solid var(--brief-border);
+  border-radius: 4pt;
+}
+header .eyebrow { margin: 0 0 3pt; font-size: 7pt; font-weight: 700; letter-spacing: .08em; }
+header h1 { margin: 0; font-size: 18pt; line-height: 1.08; }
+header .date-line { margin: 3pt 0 0; color: var(--brief-header-secondary); font-size: 8pt; }
+.summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4pt; margin: 5pt 0; }
+.summary > div { min-height: 29pt; padding: 4pt 5pt; background: var(--brief-panel); border: 1px solid var(--brief-border); border-radius: 3pt; }
+.summary b { display: block; font-size: 13pt; line-height: 1.05; }
+.summary span { display: block; margin-top: 2pt; color: var(--brief-secondary); font-size: 7.5pt; }
+.summary .high-count b { color: var(--brief-violet); }
+.summary .medium-count b { color: var(--brief-cyan); }
+p { margin: 3pt 0; }
+h2 { margin: 6pt 0 3pt; font-size: 10pt; line-height: 1.12; break-after: avoid; }
+.priority-list { display: block; }
+.priority-card { margin: 4pt 0; padding: 5pt 6pt; border: 1px solid var(--brief-border); border-radius: 3pt; break-inside: avoid; }
+.priority-head { display: flex; align-items: center; justify-content: space-between; gap: 5pt; }
+.priority-head h3 { min-width: 0; margin: 0; font-size: 9.5pt; line-height: 1.12; overflow-wrap: anywhere; }
+.trust { flex: none; padding: 1pt 4pt; border: 1px solid currentColor; border-radius: 8pt; font-size: 7pt; font-weight: 700; white-space: nowrap; }
+.trust.high { color: var(--brief-high); background: var(--brief-high-bg); }
+.trust.medium { color: var(--brief-medium); background: var(--brief-medium-bg); border-style: dashed; }
+.phase { margin: 2pt 0 3pt; color: var(--brief-violet); font-size: 8pt; font-weight: 700; }
+.metric-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3pt; margin: 2pt 0 3pt; }
+.metric-row > div { min-width: 0; padding: 3pt 4pt; background: var(--brief-panel); border: 1px solid var(--brief-border); border-radius: 2pt; }
+.metric-row span { display: block; color: var(--brief-secondary); font-size: 7pt; }
+.metric-row b { display: block; margin-top: 1pt; font-size: 9.5pt; }
+.evidence, .interval, .trust-reason, .other-slices { font-size: 7.5pt; line-height: 1.16; }
+.evidence b, .interval b { font-weight: 700; }
+.trust-reason { margin-top: 2pt; }
+.other-slices { color: var(--brief-secondary); }
+table { width: 100%; border-collapse: collapse; margin: 2pt 0; }
+th, td { padding: 2pt 3pt; text-align: left; vertical-align: top; border-bottom: .5pt solid var(--brief-border); }
+thead { font-size: 7.5pt; color: var(--brief-secondary); }
+th:first-child { width: 38%; }
+.num { text-align: right; }
+td small { color: var(--brief-secondary); font-size: 7pt; }
+.direct-row { margin: 2pt 0; font-size: 7.5pt; }
+.direct-summary-note { display: block; margin-top: 2pt; color: var(--brief-secondary); font-size: 7pt; }
+footer { margin-top: 5pt; padding-top: 3pt; border-top: .7pt solid var(--brief-border); color: var(--brief-secondary); font-size: 7pt; line-height: 1.18; }
+footer p { margin: 2pt 0; }
+a { color: inherit; }
+.dense { font-size: 7.8pt; line-height: 1.12; }
+.dense header { padding: 5pt 7pt 4pt; }
+.dense header h1 { font-size: 15pt; }
+.dense .summary { gap: 3pt; margin: 2pt 0; }
+.dense .summary > div { min-height: 23pt; padding: 3pt 4pt; }
+.dense .summary b { font-size: 11pt; }
+.dense h2 { margin: 3pt 0 1pt; font-size: 9pt; }
+.dense .priority-card { margin: 1pt 0; padding: 2pt 3.5pt; }
+.dense .priority-head h3 { font-size: 8pt; }
+.dense .phase { margin: 1pt 0 2pt; font-size: 7pt; }
+.dense .metric-row { gap: 2pt; margin: 1pt 0 2pt; }
+.dense .metric-row > div { padding: 2pt 3pt; }
+.dense .metric-row span { font-size: 6.5pt; }
+.dense .metric-row b { font-size: 8pt; }
+.dense .evidence, .dense .interval, .dense .trust-reason, .dense .other-slices { font-size: 7pt; line-height: 1.08; }
+.dense th, .dense td { padding: 1.5pt 3pt; font-size: 7pt; }
+.dense .direct-row, .dense .direct-summary-note { font-size: 6.8pt; }
+.dense footer { margin-top: 1pt; padding-top: 1pt; font-size: 6.8pt; }
+
+@media print {
+  :root {
+    color-scheme: light;
+    --brief-background: #FFFFFF;
+    --brief-panel: #FFFFFF;
+    --brief-border: #7B7B7B;
+    --brief-text: #111111;
+    --brief-secondary: #3F3F3F;
+    --brief-violet: #333333;
+    --brief-cyan: #111111;
+    --brief-header-text: #FFFFFF;
+    --brief-header-secondary: #E6E6E6;
+    --brief-summary-tint: #F2F2F2;
+    --brief-high: #111111;
+    --brief-high-bg: #FFFFFF;
+    --brief-medium: #333333;
+    --brief-medium-bg: #FFFFFF;
+  }
+  body { max-width: none; margin: 0; padding: 0; background: #FFFFFF; }
+  header { background: #343434; border-color: #343434; print-color-adjust: exact; }
+  .priority-card { break-inside: avoid; }
+  .trust { border-style: solid; }
+}
+</style>
+<main class="standard"><header><p class="eyebrow">MATCHUP ROOM · OPPOSITION BRIEF</p>
+<h1>Chennai Super Kings</h1><p class="date-line">IPL 2018–2024 · Data cutoff: 26 May 2024</p></header>
+<div class="summary"><div><b>5</b><span>Selected</span></div><div class="high-count"><b>2</b><span>High priority</span></div>
+<div class="medium-count"><b>1</b><span>Medium priority</span></div><div><b>2</b><span>Without priority</span></div></div>
+<p>Historical shortlist, not a confirmed lineup. One priority per batter; High and Medium are for review, not proven weaknesses.</p>
+<h2>Priority matchups</h2><section class='priority-list'><article class='priority-card high'><div class='priority-head'><h3>Ruturaj Gaikwad</h3><span class='trust high'>High trust</span></div><p class='phase'>Middle · Pace</p><div class='metric-row'><div><span>Batter SR</span><b>105.0</b></div><div><span>League SR</span><b>130.0</b></div><div><span>Shrunk gap</span><b>-10.0</b></div></div><p class='evidence'><b>Evidence:</b> 90 benchmarked balls · 15 distinct matches · 3 of 3 qualifying seasons below league</p><p class='interval'><b>90% raw-gap interval:</b> Entirely below zero (-40.00 to -4.00)</p><p class='other-slices'>Other slices: 1 no clear signal · 3 insufficient evidence · 1 additional review candidates omitted.</p></article><article class='priority-card high'><div class='priority-head'><h3>Ajinkya Rahane</h3><span class='trust high'>High trust</span></div><p class='phase'>Middle · Spin</p><div class='metric-row'><div><span>Batter SR</span><b>105.0</b></div><div><span>League SR</span><b>130.0</b></div><div><span>Shrunk gap</span><b>-10.0</b></div></div><p class='evidence'><b>Evidence:</b> 90 benchmarked balls · 15 distinct matches · 3 of 3 qualifying seasons below league</p><p class='interval'><b>90% raw-gap interval:</b> Entirely below zero (-40.00 to -4.00)</p><p class='other-slices'>Other slices: 0 no clear signal · 4 insufficient evidence · 1 additional review candidates omitted.</p></article><article class='priority-card medium'><div class='priority-head'><h3>MS Dhoni</h3><span class='trust medium'>Medium trust</span></div><p class='phase'>Death · Spin</p><div class='metric-row'><div><span>Batter SR</span><b>105.0</b></div><div><span>League SR</span><b>130.0</b></div><div><span>Shrunk gap</span><b>-10.0</b></div></div><p class='evidence'><b>Evidence:</b> 40 benchmarked balls · 12 distinct matches · 2 of 2 qualifying seasons below league</p><p class='interval'><b>90% raw-gap interval:</b> Not entirely below zero (-40.00 to +4.00)</p><p class='trust-reason'>Example trust reason.</p><p class='other-slices'>Other slices: 0 no clear signal · 5 insufficient evidence · 0 additional review candidates omitted.</p></article></section>
+<h2>Batters without a priority finding</h2><table><thead><tr><th>Batter and assessment</th><th class='num'>No clear signal</th><th class='num'>Insufficient evidence</th><th class='num'>Other review candidates omitted</th></tr></thead><tbody><tr><th scope='row'>Shivam Dube <small>· No clear signal</small></th><td class='num'>4</td><td class='num'>2</td><td class='num'>0</td></tr><tr><th scope='row'>D J Mitchell <small>· No clear signal</small></th><td class='num'>4</td><td class='num'>2</td><td class='num'>0</td></tr></tbody></table>
+<h2>Direct encounters · descriptive only</h2><p class="direct-row"><b>Ruturaj Gaikwad vs Jasprit Bumrah · Powerplay</b>: 9 runs / 5 balls; 1 dismissals; 1 matches, 1 seasons with balls faced.</p><p class="direct-row"><b>Ruturaj Gaikwad vs Jasprit Bumrah · Middle</b>: 9 runs / 5 balls; 1 dismissals; 1 matches, 1 seasons with balls faced.</p><small class='direct-summary-note'>Saved pair-phase rows shown: 2 of 3; omitted: 1. All teams in the selected period. Full detail on screen.</small>
+<footer><p>See Batter Analysis for all six slices per batter. Additional review candidates omitted: 2. No clear signal is not proof of strength.</p>
+<p>SR = runs per 100 balls. Bowling-type findings exclude Unknown; direct encounters do not. Intervals use fixed league benchmarks.
+2025–2026 reserved for independent validation. High did not outperform Medium in the development backtest.</p>
+<p>Data: <a href="https://cricsheet.org/">Cricsheet</a> (ODC-BY 1.0).
+Bowling styles: public seed v1, dated Wikipedia revisions (CC BY-SA 4.0 where applicable).</p></footer>
+</main></html>
